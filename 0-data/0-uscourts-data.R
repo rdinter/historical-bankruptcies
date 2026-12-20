@@ -234,6 +234,7 @@ files <- map(urls, function(x) {
                     "bankruptcy-filings/f-2-three-months")
   temp   <- GET(glued)
   
+  Sys.sleep(runif(1, 1, 3))
   
   # In case the file doesn't exist:
   if (temp$status_code > 400) return()

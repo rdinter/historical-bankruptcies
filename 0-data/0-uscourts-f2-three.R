@@ -4,7 +4,10 @@
 
 # Need to read in the two missing xls files (2004-12-31 and 2005-03-31),
 #  which are only PDFs
-# devtools::install_github("ropensci/tabulapdf")
+# sudo apt install default-jdk
+# sudo R CMD javareconf
+# install.packages("rJava")
+# pak::pak("ropensci/tabulapdf")
 library(tabulapdf)
 
 # library(gdata)
