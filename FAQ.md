@@ -23,8 +23,8 @@ gross income in the previous tax year comes from farming, although this
 can also be satisfied if 2 of the previous 3 tax years meet this
 criteria. The debt requirement is that at least 50% (80% for fishermen)
 of outstanding debt is related to farming and total debts do not exceed
-the debt limit which is currently set at $11,097,350 ($2,268,550 for
-fishermen) which were increased on April 01, 2022 based on the triennial
+the debt limit which is currently set at $12,562,250 ($2,568,000 for
+fishermen) which were increased on April 01, 2025 based on the triennial
 inflation adjustment. This debt limit was previously increased to
 $10,000,000 from $4,411,400 with the passage of the [Family Farmer
 Relief Act of
@@ -54,6 +54,7 @@ chapter 7, 11, and 13.
 | 2019-04-01     | $4,411,400        | $2,044,225           |
 | 2019-08-23     | $10,000,000       | $2,044,225           |
 | 2022-04-01     | $11,097,350       | $2,268,550           |
+| 2025-04-01     | $12,562,250       | $2,568,000           |
 
 Chapter 12 Debt Limits Over Time
 
@@ -68,7 +69,7 @@ have been similar. The 2005 date is important because prior to 2005
 chapter 12 was only a temporary aspect of the bankruptcy code and had
 much lower debt limits.
 
-<img src="FAQ_files/figure-markdown_github/unnamed-chunk-1-1.png" width="100%" height="100%" />
+<img src="FAQ_files/figure-markdown_github/unnamed-chunk-1-1.png" alt="" width="100%" height="100%" />
 
 | Year | Annual Chapter 12 |
 |-----:|------------------:|
@@ -88,6 +89,10 @@ much lower debt limits.
 | 2019 |               599 |
 | 2020 |               555 |
 | 2021 |               276 |
+| 2022 |               169 |
+| 2023 |               139 |
+| 2024 |               216 |
+| 2025 |               315 |
 
 ## How do farmer bankruptcies compare to the 1980s when the farm crisis was in effect?
 
