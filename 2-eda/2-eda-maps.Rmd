@@ -4,30 +4,29 @@ author: Robert Dinterman
 date: "`r format(Sys.Date(), '%Y-%B-%d')`"
 output:
   md_document:
-    variant: markdown_github
+    variant: gfm
 ---
 
 ```{r start, include = FALSE}
-#devtools::install_github("rdinter/albersusa")
-library("albersusa")
 library("gganimate")
 library("knitr")
 library("lubridate")
-library("maptools")
 library("scales")
-library("sp")
-library("spdplyr")
+library("sf")
 library("tidyverse")
+library("usmap")
 
-local_dir   <- "../2-eda"
-figures     <- paste0(local_dir, "/figures")
+repo_dir <- if (dir.exists("0-data")) "." else ".."
+data_dir <- file.path(repo_dir, "0-data")
+local_dir <- file.path(repo_dir, "2-eda")
+figures <- file.path(local_dir, "figures")
 if (!file.exists(local_dir)) dir.create(local_dir)
 if (!file.exists(figures)) dir.create(figures)
 
-qtrly_data <- read_rds("../0-data/uscourts/f2_three/f2_three.rds") %>% 
+qtrly_data <- read_csv(file.path(data_dir, "uscourts/f2_three/f2_three.csv")) %>%
   mutate(quarter = quarter(DATE))
-farms <- read_csv("../0-data/nass/operations_state.csv")
-farms_county <- read_csv("../0-data/nass/operations_county.csv",
+farms <- read_csv(file.path(data_dir, "nass/operations_state.csv"))
+farms_county <- read_csv(file.path(data_dir, "nass/operations_county.csv"),
                          col_types = cols(.default = "d"))
 
 banks <- farms %>% 
@@ -42,7 +41,7 @@ dist_hacks <- data.frame(FIPS = c(2010, 46102),
                          STATE = c("ALASKA", "SOUTH DAKOTA"),
                          DISTRICT = c("ALASKA", "SOUTH DAKOTA"),
                          CIRCUIT = c("NINTH CIRCUIT", "EIGHTH CIRCUIT"))
-dists <- read_csv("../0-data/uscourts/district_counties.csv") %>% 
+dists <- read_csv(file.path(data_dir, "uscourts/district_counties.csv")) %>%
   mutate(FIPS = as.numeric(FIPS),
          fips = as.numeric(FIPS)) %>% 
   bind_rows(dist_hacks)
@@ -79,40 +78,54 @@ j6 <- hi %>%
   fill(farms_impute, farms_state, .direction = "up")
 
 ### Map Data
-first <- counties_composite("aeqd")
-
-first <- merge(first, dists)
-
-gg_base <- fortify(first, region = "DISTRICT") %>%
-  rename(DISTRICT = id)
+gg_base <- us_map(regions = "counties") %>%
+  mutate(fips = as.numeric(fips)) %>%
+  left_join(dists, by = "fips") %>%
+  filter(!is.na(DISTRICT)) %>%
+  group_by(DISTRICT) %>%
+  summarise(.groups = "drop")
 
 
 # Add in aggregated data ...
-gg_first_bapcpa <- j6 %>% 
-  filter(YEAR > 2005) %>% 
-  group_by(DISTRICT) %>% 
-  summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
-              sum(farms_impute, na.rm = T),
-            CHAP_12 = sum(impute, na.rm = T),
-            farms  = mean(farms_impute, na.rm = T)) %>%
-  right_join(gg_base)
+gg_first_bapcpa <- gg_base %>%
+  left_join(
+    j6 %>%
+      filter(YEAR > 2005) %>%
+      group_by(DISTRICT) %>%
+      summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
+                  sum(farms_impute, na.rm = T),
+                CHAP_12 = sum(impute, na.rm = T),
+                farms  = mean(farms_impute, na.rm = T)),
+    by = "DISTRICT"
+  )
 
 
-states  <- usa_composite("aeqd")
-states <- data.frame(toupper(states$name), coordinates(states),
-                     stringsAsFactors = F)
-names(states) <- c("id", "x", "y")
+state_shapes <- us_map(regions = "states") %>%
+  filter(abbr != "PR") %>%
+  mutate(id = toupper(full))
+state_labels <- state_shapes %>%
+  select(id) %>%
+  st_cast("POLYGON") %>%
+  mutate(label_area = as.numeric(st_area(.))) %>%
+  group_by(id) %>%
+  slice_max(label_area, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  st_point_on_surface() %>%
+  mutate(x = st_coordinates(.)[, 1],
+         y = st_coordinates(.)[, 2]) %>%
+  st_drop_geometry() %>%
+  select(id, x, y)
+state_shapes <- state_shapes %>%
+  left_join(state_labels, by = "id")
 states_bapcpa <- j6 %>% 
   filter(YEAR > 2005) %>% 
   rename(id = STATE) %>% 
   group_by(id) %>% 
   summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
               sum(farms_impute, na.rm = T),
-            CHAP_12 = sum(impute, na.rm = T)) %>%
-  right_join(states)
-gg_state_bapcpa <- first %>% 
-  fortify(region = "STATE") %>% 
-  left_join(states_bapcpa)
+            CHAP_12 = sum(impute, na.rm = T))
+gg_state_bapcpa <- state_shapes %>%
+  left_join(states_bapcpa, by = "id")
 
 # Remove the new england states
 new_england <- c("CONNECTICUT", "RHODE ISLAND", "VERMONT",
@@ -142,13 +155,16 @@ opts_chunk$set(cache = FALSE, echo = FALSE, warning = FALSE,
 
 ```{r recent}
 # Add in aggregated data ...
-gg_first_recent <- j6 %>% 
-  group_by(DISTRICT) %>% 
-  mutate(chap_12_year = zoo::rollsumr(impute, k = 4, na.rm = T, na.pad = T),
-         chap_12_change = chap_12_year - dplyr::lag(chap_12_year, 4),
-         chap_12_rate = 10000*chap_12_year / farms_impute) %>% 
-  filter(DATE == max(DATE)) %>% 
-  right_join(gg_base)
+gg_first_recent <- gg_base %>%
+  left_join(
+    j6 %>%
+      group_by(DISTRICT) %>%
+      mutate(chap_12_year = zoo::rollsumr(impute, k = 4, na.rm = T, na.pad = T),
+             chap_12_change = chap_12_year - dplyr::lag(chap_12_year, 4),
+             chap_12_rate = 10000*chap_12_year / farms_impute) %>%
+      filter(DATE == max(DATE)),
+    by = "DISTRICT"
+  )
 
 states_recent <- j6 %>% 
   rename(id = STATE) %>% 
@@ -159,11 +175,9 @@ states_recent <- j6 %>%
   mutate(chap_12_year = zoo::rollsumr(impute, k = 4, na.rm = T, na.pad = T),
          chap_12_change = chap_12_year - dplyr::lag(chap_12_year, 4),
          chap_12_rate = 10000*chap_12_year / farms_state) %>% 
-  filter(DATE == max(DATE)) %>% 
-  right_join(states)
-gg_state_recent <- first %>% 
-  fortify(region = "STATE") %>% 
-  left_join(states_recent)
+  filter(DATE == max(DATE))
+gg_state_recent <- state_shapes %>%
+  left_join(states_recent, by = "id")
 
 min_date <- min(filter(j6, DATE > max(DATE) - 367)$DATE) + 1
 max_date <- max(j6$DATE)
@@ -175,11 +189,13 @@ sub_title <- paste0("From ", month(min_date, label = T, abbr = F),
                     prettyNum(sum(j6$CHAP_12[j6$DATE > (min_date + 1)]),
                               big.mark = ","))
 
-ggplot(gg_first_recent, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = chap_12_year), color = "grey") +
-  geom_path(data = gg_state_recent, color = "grey50") +
+ggplot() +
+  geom_sf(data = gg_first_recent, aes(fill = chap_12_year), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   geom_text(data = subset(gg_state_recent, !(id %in% new_england)),
             aes(x, y, label = prettyNum(round(chap_12_year), big.mark = ",")),
+            inherit.aes = FALSE,
             check_overlap = T, size = 6, fontface = "bold") +
   labs(title = "Total Chapter 12 Bankruptcies Filed", 
        subtitle = sub_title) +
@@ -190,11 +206,13 @@ ggsave(paste0(figures, "/recent_raw.png"), width = 13.3, height = 10)
 ```
 
 ```{r recent-state}
-ggplot(gg_state_recent, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = chap_12_year), color = "grey") +
-  # geom_path(data = gg_state_recent, color = "grey50") +
+ggplot() +
+  geom_sf(data = gg_state_recent, aes(fill = chap_12_year), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   geom_text(data = subset(gg_state_recent, !(id %in% new_england)),
             aes(x, y, label = prettyNum(round(chap_12_year), big.mark = ",")),
+            inherit.aes = FALSE,
             check_overlap = T, size = 6, fontface = "bold") +
   labs(title = "Total Chapter 12 Bankruptcies Filed", 
        subtitle = sub_title) +
@@ -213,12 +231,15 @@ sub_title <- paste0("From ", month(min_date, label = T, abbr = F),
                     prettyNum(round(10000*sum(j6$CHAP_12[j6$DATE > (min_date + 1)]) /
                                       sum(j6$farms_impute[j6$DATE == max_date], na.rm = T), 2)))
 
-ggplot(gg_first_recent, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = chap_12_rate), color = "grey") +
-  geom_path(data = gg_state_recent, color = "grey50") +
-  geom_text(data = subset(gg_state_recent, !(id %in% new_england)),
-            aes(x, y, label = prettyNum(round(chap_12_rate, digits = 2), big.mark = ",")),
-            check_overlap = T, size = 6, fontface = "bold") +
+ggplot() +
+  geom_sf(data = gg_first_recent, aes(fill = chap_12_rate), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
+  geom_text(
+    data = filter(gg_state_recent, id != "DISTRICT OF COLUMBIA"),
+    aes(x, y, label = prettyNum(round(chap_12_rate, digits = 2), big.mark = ",")),
+    inherit.aes = FALSE, size = 4.5, fontface = "bold"
+  ) +
   labs(title = "Total Chapter 12 Bankruptcies Filed per 10,000 Farms", 
        subtitle = sub_title) +
   scale_fill_gradient(low = "white", high = "red", limits = c(0, 10),
@@ -235,12 +256,15 @@ sub_title <- paste0("From ", month(min_date, label = T, abbr = F),
                     prettyNum(round(10000*sum(j6$CHAP_12[j6$DATE > (min_date + 1)]) /
                                       sum(j6$farms_impute[j6$DATE == max_date], na.rm = T), 2)))
 
-ggplot(gg_state_recent, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = chap_12_rate), color = "grey") +
-  geom_path(data = gg_state_recent, color = "grey50") +
-  geom_text(data = subset(gg_state_recent, !(id %in% new_england)),
-            aes(x, y, label = prettyNum(round(chap_12_rate, digits = 2), big.mark = ",")),
-            check_overlap = T, size = 6, fontface = "bold") +
+ggplot() +
+  geom_sf(data = gg_state_recent, aes(fill = chap_12_rate), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
+  geom_text(
+    data = filter(gg_state_recent, id != "DISTRICT OF COLUMBIA"),
+    aes(x, y, label = prettyNum(round(chap_12_rate, digits = 2), big.mark = ",")),
+    inherit.aes = FALSE, size = 4.5, fontface = "bold"
+  ) +
   labs(title = "Total Chapter 12 Bankruptcies Filed per 10,000 Farms", 
        subtitle = sub_title) +
   scale_fill_gradient(low = "white", high = "red", limits = c(0, 10),
@@ -258,11 +282,13 @@ sub_title <- paste0("From ", month(min_date, label = T, abbr = F),
                     prettyNum(2*sum(j6$CHAP_12[j6$DATE > (min_date + 1)]) - sum(j6$CHAP_12[j6$DATE > (min_date - 365)]),
           big.mark = ","))
 
-ggplot(gg_first_recent, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = chap_12_change), color = "grey") +
-  geom_path(data = gg_state_recent, color = "grey50") +
+ggplot() +
+  geom_sf(data = gg_first_recent, aes(fill = chap_12_change), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   geom_text(data = subset(gg_state_recent, !(id %in% new_england)),
             aes(x, y, label = prettyNum(round(chap_12_change), big.mark = ",")),
+            inherit.aes = FALSE,
             check_overlap = T, size = 6, fontface = "bold") +
   labs(title = "Change In Total Chapter 12 Bankruptcies Filed", 
        subtitle = sub_title) +
@@ -279,11 +305,13 @@ sub_title <- paste0("From ", month(min_date, label = T, abbr = F),
                     prettyNum(2*sum(j6$CHAP_12[j6$DATE > (min_date + 1)]) - sum(j6$CHAP_12[j6$DATE > (min_date - 365)]),
           big.mark = ","))
 
-ggplot(gg_state_recent, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = chap_12_change), color = "grey") +
-  geom_path(data = gg_state_recent, color = "grey50") +
+ggplot() +
+  geom_sf(data = gg_state_recent, aes(fill = chap_12_change), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   geom_text(data = subset(gg_state_recent, !(id %in% new_england)),
             aes(x, y, label = prettyNum(round(chap_12_change), big.mark = ",")),
+            inherit.aes = FALSE,
             check_overlap = T, size = 6, fontface = "bold") +
   labs(title = "Change In Total Chapter 12 Bankruptcies Filed", 
        subtitle = sub_title) +
@@ -302,12 +330,15 @@ sub_title <- paste0("Annualized from January 2006 through ",
                     round(4*(10000)*sum(j6$CHAP_12[j6$YEAR > 2005]) / 
                             sum(j6$farms_impute[j6$YEAR > 2005], na.rm = T), 2))
 
-ggplot(gg_first_bapcpa, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = b_rate), color = "grey") +
-  geom_path(data = gg_state_bapcpa, color = "grey50") +
-  geom_text(data = subset(gg_state_bapcpa, !(id %in% new_england)),
-            aes(x, y, label = round(b_rate, 2)),
-            check_overlap = T, size = 6, fontface = "bold") +
+ggplot() +
+  geom_sf(data = gg_first_bapcpa, aes(fill = b_rate), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
+  geom_text(
+    data = filter(gg_state_bapcpa, id != "DISTRICT OF COLUMBIA"),
+    aes(x, y, label = round(b_rate, 2)),
+    inherit.aes = FALSE, size = 4.5, fontface = "bold"
+  ) +
   labs(title = "Chapter 12 Bankruptcies filed per 10,000 farms", 
        subtitle = sub_title) +
   scale_fill_gradient(low = "white", high = "red",
@@ -321,12 +352,15 @@ Map generally used in the agricultural outlook meeting at Ohio State:
 ```{r deans}
 gg_state_bapcpa$var = if_else(gg_state_bapcpa$id == "OHIO", "ohio", "rest")
 
-ggplot(gg_first_bapcpa, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = b_rate), color = "grey") +
-  geom_path(data = gg_state_bapcpa, color = "grey50") +
-  geom_text(data = subset(gg_state_bapcpa, !(id %in% new_england)),
-            aes(x, y, label = round(b_rate, 2), size = var, alpha = var),
-            check_overlap = T, fontface = "bold") +
+ggplot() +
+  geom_sf(data = gg_first_bapcpa, aes(fill = b_rate), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
+  geom_text(
+    data = filter(gg_state_bapcpa, id != "DISTRICT OF COLUMBIA"),
+    aes(x, y, label = round(b_rate, 2), size = var, alpha = var),
+    inherit.aes = FALSE, fontface = "bold"
+  ) +
   labs(title = "Farm Bankruptcy Rates",
        subtitle =  paste0("national rate: ",
                           round(4*(10000)*sum(j6$CHAP_12[j6$YEAR > 2005]) /
@@ -352,11 +386,13 @@ sub_title <- paste0("From January 2006 through ",
                     prettyNum(sum(j6$CHAP_12[j6$YEAR > 2005]),
                               big.mark = ","))
 
-ggplot(gg_first_bapcpa, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = CHAP_12), color = "grey") +
-  geom_path(data = gg_state_bapcpa, color = "grey50") +
+ggplot() +
+  geom_sf(data = gg_first_bapcpa, aes(fill = CHAP_12), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   geom_text(data = subset(gg_state_bapcpa, !(id %in% new_england)),
             aes(x, y, label = prettyNum(round(CHAP_12), big.mark = ",")),
+            inherit.aes = FALSE,
             check_overlap = T, size = 6, fontface = "bold") +
   labs(title = "Total Chapter 12 Bankruptcies Filed", 
        subtitle = sub_title) +
@@ -372,37 +408,27 @@ Since chapter 12 was an available bankruptcy option for farmers in October of 19
 
 ```{r albers}
 
-first <- counties_composite("aeqd")
-
-first <- merge(first, dists)
-
-gg_base <- fortify(first, region = "DISTRICT") %>%
-  rename(DISTRICT = id)
-
 # Add in aggregated data ...
-gg_first <- j6 %>% 
-  group_by(DISTRICT) %>% 
-  summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
-              sum(farms_impute, na.rm = T),
-            CHAP_12 = sum(impute, na.rm = T),
-            farms  = mean(farms_impute, na.rm = T)) %>%
-  right_join(gg_base)
+gg_first <- gg_base %>%
+  left_join(
+    j6 %>%
+      group_by(DISTRICT) %>%
+      summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
+                  sum(farms_impute, na.rm = T),
+                CHAP_12 = sum(impute, na.rm = T),
+                farms  = mean(farms_impute, na.rm = T)),
+    by = "DISTRICT"
+  )
 
 
-states  <- usa_composite("aeqd")
-states <- data.frame(toupper(states$name), coordinates(states),
-                     stringsAsFactors = F)
-names(states) <- c("id", "x", "y")
 states <- j6 %>% 
   rename(id = STATE) %>% 
   group_by(id) %>% 
   summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
               sum(farms_impute, na.rm = T),
-            CHAP_12 = sum(impute, na.rm = T)) %>%
-  right_join(states)
-gg_state <- first %>% 
-  fortify(region = "STATE") %>% 
-  left_join(states)
+            CHAP_12 = sum(impute, na.rm = T))
+gg_state <- state_shapes %>%
+  left_join(states, by = "id")
 
 
 # Remove the new england states
@@ -414,12 +440,15 @@ sub_title <- paste0("Annualized from October 1986 through ",
                    round(4*(10000)*sum(j6$impute, na.rm = T) /
                            sum(j6$farms_impute, na.rm = T), 2))
 
-ggplot(gg_first, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = b_rate), color = "grey") +
-  geom_path(data = gg_state, color = "grey50") +
-  geom_text(data = subset(gg_state, !(id %in% new_england)),
-            aes(x, y, label = round(b_rate, 2)),
-            check_overlap = T, size = 6, fontface = "bold") +
+ggplot() +
+  geom_sf(data = gg_first, aes(fill = b_rate), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
+  geom_text(
+    data = filter(gg_state, id != "DISTRICT OF COLUMBIA"),
+    aes(x, y, label = round(b_rate, 2)),
+    inherit.aes = FALSE, size = 4.5, fontface = "bold"
+  ) +
   labs(title = "Chapter 12 Bankruptcies filed per 10,000 farms", 
        subtitle = sub_title) +
   scale_fill_gradient(low = "white", high = "red",
@@ -436,11 +465,13 @@ sub_title <- paste0("From October 1986 through ",
                     " ", year(max(j6$DATE)), ": ",
                     prettyNum(sum(j6$impute, na.rm = T), big.mark = ","))
 
-ggplot(gg_first, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = CHAP_12), color = "grey") +
-  geom_path(data = gg_state, color = "grey50") +
+ggplot() +
+  geom_sf(data = gg_first, aes(fill = CHAP_12), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   geom_text(data = subset(gg_state, !(id %in% new_england)),
             aes(x, y, label = prettyNum(round(CHAP_12), big.mark = ",")),
+            inherit.aes = FALSE,
             check_overlap = T, size = 6, fontface = "bold") +
   labs(title = "Total Chapter 12 Bankruptcies Filed", 
        subtitle = sub_title) +
@@ -454,17 +485,21 @@ ggsave(paste0(figures, "/historical_raw.png"), width = 13.3, height = 10)
 Historical rates of bankruptcy, animated (note, Arkansas changed its reporting structure in 2018 going from reporting its districts separately to combined reporting):
 
 ```{r animate-albers}
-gg_anime <- j6 %>% 
-  ungroup() %>% 
-  group_by(DISTRICT, YEAR) %>% 
-  summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
-              sum(farms_impute, na.rm = T),
-            farms  = mean(farms_impute, na.rm = T)) %>%
-  right_join(gg_base)
+gg_anime <- gg_base %>%
+  left_join(
+    j6 %>%
+      ungroup() %>%
+      group_by(DISTRICT, YEAR) %>%
+      summarise(b_rate = 4*(10000)*sum(impute, na.rm = T) /
+                  sum(farms_impute, na.rm = T),
+                farms  = mean(farms_impute, na.rm = T)),
+    by = "DISTRICT"
+  )
 
-anim <- ggplot(gg_anime, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = b_rate), color = "black") +
-  geom_path(data = gg_state, color = "white") +
+anim <- ggplot() +
+  geom_sf(data = gg_anime, aes(fill = b_rate), color = "black") +
+  geom_sf(data = state_shapes, fill = NA, color = "white",
+          inherit.aes = FALSE) +
   transition_manual(YEAR) +
   labs(title = "Bankruptcies filed in: {current_frame}", 
        subtitle = "Annualized per 10,000 farms") +
@@ -478,9 +513,10 @@ animate(anim, width = 1024, height = 768)
 Animated, but with red scale:
 
 ```{r animate-albers-red}
-anim <- ggplot(gg_anime, aes(long, lat, group = group)) +
-  geom_polygon(aes(fill = b_rate), color = "grey") +
-  geom_path(data = gg_state, color = "grey50") +
+anim <- ggplot() +
+  geom_sf(data = gg_anime, aes(fill = b_rate), color = "grey") +
+  geom_sf(data = state_shapes, fill = NA, color = "grey50",
+          inherit.aes = FALSE) +
   transition_manual(YEAR) +
   labs(title = "Bankruptcies filed in: {current_frame}", 
        subtitle = "Annualized per 10,000 farms") +
