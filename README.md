@@ -29,13 +29,16 @@ For most users, the raw data are of the most importance and they are referenced 
 A few packages needs to be installed to maintain this repository. Most of these are on CRAN and can be installed with the `install.packages()` command but one requires the devtools to be installed to install a package on GitHub:
 
 ```R
-install.packages("devtools", "gdata", "haven", "httr", "lubridate", "readxl", "rvest", "stringr", "tabulizer", "tidyverse", "zipcode", "zoo")
+install.packages(c("devtools", "gdata", "gganimate", "haven", "httr",
+                   "lubridate", "readxl", "rvest", "sf", "stringr", "tabulizer",
+                   "tidyverse", "usmap", "zipcode", "zoo"))
 devtools::install_github("rdinter/usdarnass")
 ```
 
 A quick reasoning for each package:
 
 - gdata - for some old excel files which cannot be read with up to date packages
+- gganimate, sf, usmap - map animations, state geometry, and map labels
 - haven - to read SAS files for the FJC data
 - httr - web scraping the USCourts.gov
 - lubridate - formatting for time series data
