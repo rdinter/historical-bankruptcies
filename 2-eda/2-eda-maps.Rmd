@@ -505,9 +505,8 @@ anim <- ggplot() +
        subtitle = "Annualized per 10,000 farms") +
   scale_fill_viridis_c(limits = c(0, 20), oob = squish) +
   bank_theme
-animate(anim, width = 1024, height = 768)
-# Uncomment to save
-# anim_save(paste0(figures, "/historical-animate.gif"))
+animate(anim, width = 1024, height = 768, units = "px",
+        renderer = gifski_renderer())
 ```
 
 Animated, but with red scale:
@@ -523,8 +522,7 @@ anim <- ggplot() +
   scale_fill_gradient(low = "white", high = "red",
                       limits = c(0, 20), oob = squish) +
   bank_theme
-animate(anim, width = 1024, height = 768)
-# Uncomment to save
-# anim_save(paste0(figures, "/historical-animate-red.gif"))
+animate(anim, width = 1024, height = 768, units = "px",
+        renderer = gifski_renderer())
 ```
 
