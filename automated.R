@@ -22,3 +22,9 @@ source("0-data/0-uscourts-f5a.R") # county level data
 # Automatically organizes the raw data into a consistent format
 source("1-tidy/1-bankruptcy-uscourts.R")
 source("1-tidy/1-bankruptcy-fjc.R")
+
+# ---- validate -----------------------------------------------------------
+
+# Consistency checks on the raw and tidy U.S. Courts data. Stops with an error
+#  if anything fails: do not commit new data until this passes.
+source("1-tidy/1-validate.R")
