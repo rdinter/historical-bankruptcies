@@ -177,12 +177,19 @@ f2_three <- f2_three |>
 
 f2_three[is.na(f2_three)] <- 0
 
-# Set the "other" bankruptcies to NA prior to 2018-09-30
-f2_three <- f2_three |> 
+# The line above also zero-fills columns that a table format never reports.
+#  Put those back to NA so "not reported" is not published as "zero filings":
+#  - before 2018-09-30 there is no "other" (9/15) breakdown
+#  - from 2018-09-30 onward chapter 12 is on a separate sheet with no
+#    business/non-business split, so BCHAP_12 is not reported
+f2_three <- f2_three |>
   mutate(TOTAL_OTHER = if_else(DATE < "2018-09-30",
                                NA_real_, TOTAL_OTHER),
          TOTAL_BCHAP_OTHER = if_else(DATE < "2018-09-30",
-                                     NA_real_, TOTAL_BCHAP_OTHER))
+                                     NA_real_, TOTAL_BCHAP_OTHER),
+         CHAP_9 = if_else(DATE < "2018-09-30", NA_real_, CHAP_9),
+         CHAP_15 = if_else(DATE < "2018-09-30", NA_real_, CHAP_15),
+         BCHAP_12 = if_else(DATE >= "2018-09-30", NA_real_, BCHAP_12))
 
 archived <- read_csv("0-data/uscourts/archived/f2_three/f2_three_archive.csv")
 
