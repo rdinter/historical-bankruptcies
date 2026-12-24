@@ -3,9 +3,10 @@
 
 # ---- start --------------------------------------------------------------
 
-library(httr)
 library(rvest)
 library(tidyverse)
+
+source("R/download.R")
 
 # Create a directory for the data
 local_dir    <- "0-data/fjc/IDB"
@@ -19,7 +20,7 @@ if (!file.exists(data_source)) dir.create(data_source)
 # read in url from above, then extract the links that comply with:
 links <- paste0("https://www.fjc.gov/research/idb/bankruptcy-cases-filed-",
                 "terminated-and-pending-fy-2008-present") |> 
-  read_html() |> 
+  fetch_page() |> 
   html_nodes(".views-field-field-description a") |> 
   html_attr("href")
 
@@ -35,25 +36,23 @@ links <- paste0("https://www.fjc.gov/research/idb/bankruptcy-cases-filed-",
 
 link_files <- paste0(data_source, "/", basename(links))
 
-# Certificate error correction:
-set_config(config(ssl_verifypeer = 0L))
-# For Ubuntu:
-# sudo apt-get update && apt-get install ca-certificates
-# sudo update-ca-certificates
+# These are large files (hundreds of MB): allow up to 30 minutes each, and
+#  wait between them so the server isn't overloaded. A failed download does
+#  not stop the others; failures are listed at the end.
+failed <- map2(link_files, links, function(x, y) {
+  if (file.exists(x)) return(NULL)
+  Sys.sleep(runif(1, 30, 50))
+  tryCatch({
+    download_file(y, x, timeout = 30 * 60)
+    NULL
+  }, error = function(e) conditionMessage(e))
+}) |>
+  compact()
 
-# these are large files, may need to set a higher timeout limit
-options(timeout=10*60)
-
-download_links <- map2(link_files, links,  function(x, y) {
-  
-  if (!file.exists(x)) {
-    Sys.sleep(runif(1, 30, 50))
-    tryCatch(download.file(y, x, method = "libcurl"),
-             warning = function(w) {
-               "bad"
-             })
-  } else "exists"
-})
+if (length(failed) > 0) {
+  stop("FJC downloads failed:\n", paste(unlist(failed), collapse = "\n"),
+       call. = FALSE)
+}
 
 # 
 # map2(link_files, links, function(x, y){
