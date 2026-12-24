@@ -14,12 +14,11 @@
 # Every column is written as text, as it appears in the FJC text files:
 #  dates are "%m/%d/%Y" and missing values are empty.
 #
-# Needs about 6 GB of memory and 4 GB of temporary space (tempdir()) for the
-#  unzipped SAS file, and takes about 20 minutes.
+# Needs about 4 GB of memory and takes about 4 minutes. The zip files are read
+#  without unzipping them first.
 
 # ---- start --------------------------------------------------------------
 
-library(haven)
 library(stringr)
 library(tidyverse)
 sumn <- function(x) sum(x, na.rm = T)
@@ -34,21 +33,12 @@ if (!file.exists(data_source)) dir.create(data_source)
 
 # Each FJC snapshot covers one fiscal year (ending 09/30) and has one record
 #  for every case filed or closed during the year, or pending at its end. The
-#  FJC page publishes the same snapshots in several overlapping files: yearly
-#  files, cumulative files (FY2008-2017 and FY2018 on) and 5 and 10 year
-#  files. Two files together hold every snapshot:
-#  - cpbank08to17.zip: text, snapshots FY2008-FY2017 (posted May 2024)
-#  - cpbank17to26.zip: SAS, the 10 year file, snapshots FY2017-FY2026
-#    (posted November 2026, the most recent full release)
-# FY2017 is in both. Each snapshot is taken only from the newest file that has
-#  it (the later row of this table), so no snapshot is read twice. When FJC
-#  publishes a newer 10 year file, add it at the bottom and keep
-#  cpbank08to17.zip for the years it no longer covers.
-fjc_inputs <- tribble(
-  ~file,              ~format,
-  "cpbank08to17.zip", "text",
-  "cpbank17to26.zip", "sas"
-)
+#  FJC page publishes the same snapshots in several overlapping files, as text
+#  and as SAS. The two cumulative text files hold every snapshot once:
+#  - cpbank08to17.zip: snapshots FY2008-FY2017
+#  - cpbank18on_0.zip: snapshots FY2018 on. FJC replaces this file, under the
+#    same name, when it adds a year.
+fjc_inputs <- c("cpbank08to17.zip", "cpbank18on_0.zip")
 
 districts <- read_csv("0-data/fjc/district_cross.csv",
                       col_types = cols(.default = "c")) |>
@@ -168,18 +158,12 @@ pre_bapcpa_fdsp <- function(x, y) {
 # Only three kinds of records are kept: business cases, cases with chapter 12
 #  in any chapter field, and records with an old-scheme chapter code (kept
 #  only so the check below can see them). The full files hold tens of
-#  millions of records and do not fit in memory.
-keep_rows <- function(ntrdbt, chapters) {
-  ntrdbt == "b" |
-    Reduce(`|`, lapply(chapters, function(x) x %in% c("12", old_codes)))
-}
-
-# The FJC text files: tab separated, every column read as text. awk drops the
-#  unwanted records (the same test as keep_rows()) before R sees them.
+#  millions of records and do not fit in memory, so awk drops the rest before
+#  R sees them. The files are tab separated; every column is read as text.
 read_fjc_text <- function(path) {
   unzip_cmd <- paste("unzip -p", shQuote(path))
-  header <- names(data.table::fread(cmd = unzip_cmd, sep = "\t", quote = "",
-                                    nrows = 0))
+  header <- names(data.table::fread(cmd = paste(unzip_cmd, "| head -n 1"),
+                                    sep = "\t", quote = "", header = TRUE))
   field <- function(x) paste0("$", match(x, header))
   chapters <- field(c("ORGFLCHP", "CRNTCHP", "CLCHPT"))
   tests <- c(paste0(field("NTRDBT"), " == \"b\""),
@@ -192,93 +176,36 @@ read_fjc_text <- function(path) {
     as_tibble()
 }
 
-# Write a SAS column as the text files show it: dates as "%m/%d/%Y", numbers
-#  without trailing zeros or exponents, missing values empty.
-sas_as_text <- function(x) {
-  out <- if (inherits(x, "Date")) {
-    format(x, "%m/%d/%Y")
-  } else if (is.numeric(x)) {
-    format(x, scientific = FALSE, digits = 15, trim = TRUE,
-           drop0trailing = TRUE)
-  } else {
-    as.character(x)
-  }
-  out[is.na(x)] <- ""
-  out
-}
-
-# The FJC SAS files, read in chunks of rows so that only the wanted records
-#  are held in memory.
-read_fjc_sas <- function(path, chunk = 2e6) {
-  tmp <- tempfile()
-  dir.create(tmp)
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  # The system unzip, as for the text files: R's internal one extracted
-  #  nothing from cpbank17to26.zip (4 GB unzipped), without an error
-  unzip(path, exdir = tmp, unzip = "unzip")
-  sas <- dir(tmp, pattern = "\\.sas7bdat$", full.names = TRUE)
-  stopifnot(length(sas) == 1)
-
-  out <- list()
-  skip <- 0
-  repeat {
-    x <- read_sas(sas, skip = skip, n_max = chunk)
-    if (nrow(x) == 0) break
-    x <- x[keep_rows(x$NTRDBT, list(x$ORGFLCHP, x$CRNTCHP, x$CLCHPT)), ]
-    out[[length(out) + 1]] <- mutate(x, across(everything(), sas_as_text))
-    skip <- skip + chunk
-    message("  ", basename(path), ": ", format(skip, big.mark = ","),
-            " records read")
-  }
-  bind_rows(out)
-}
-
-raw <- fjc_inputs |>
-  mutate(rank = row_number(),
-         data = map2(file, format, function(file, format) {
-           path <- file.path(data_source, file)
-           message("Reading ", path)
-           if (format == "text") read_fjc_text(path) else read_fjc_sas(path)
-         }))
+raw <- map(set_names(fjc_inputs), function(file) {
+  message("Reading ", file)
+  read_fjc_text(file.path(data_source, file))
+})
 
 # Every input file must have the same columns, in the same order
-for (i in seq_len(nrow(raw))) {
-  if (!identical(names(raw$data[[i]]), names(raw$data[[1]]))) {
-    stop(raw$file[i], " does not have the same columns as ", raw$file[1])
+for (file in fjc_inputs) {
+  if (!identical(names(raw[[file]]), names(raw[[1]]))) {
+    stop(file, " does not have the same columns as ", fjc_inputs[1])
   }
 }
 
-j5 <- raw |>
-  select(file, rank, data) |>
-  unnest(data)
+j5 <- bind_rows(raw, .id = "file")
 rm(raw)
 
-# ---- overlapping snapshots ----------------------------------------------
+# ---- snapshots ----------------------------------------------------------
 
-# Each snapshot is taken from the newest file that has it. A snapshot that two
-#  files share should hold the same records; report how far they agree.
-snap_source <- j5 |>
-  distinct(SNAPSHOT, rank) |>
-  group_by(SNAPSHOT) |>
-  summarise(n_files = n(), keep = max(rank), .groups = "drop")
+# Every fiscal year from 2008 on must be there, each from one file only
+snapshots <- j5 |>
+  count(file, SNAPSHOT) |>
+  mutate(date = as.Date(SNAPSHOT, "%m/%d/%Y")) |>
+  arrange(date)
+print(snapshots, n = Inf)
 
-for (s in filter(snap_source, n_files > 1)$SNAPSHOT) {
-  both   <- filter(j5, SNAPSHOT == s)
-  newest <- filter(both, rank == max(rank)) |> select(-file, -rank)
-  older  <- filter(both, rank != max(rank)) |> select(-file, -rank)
-  message("Snapshot ", s, " is in more than one file: ",
-          format(nrow(newest), big.mark = ","), " records kept from the ",
-          "newest, ", format(nrow(older), big.mark = ","), " in older files, ",
-          format(nrow(dplyr::intersect(newest, older)), big.mark = ","),
-          " identical in both. The older copies are dropped.")
+expected <- seq(as.Date("2008-09-30"), max(snapshots$date), by = "year")
+if (!identical(snapshots$date, expected)) {
+  stop("The input files do not hold each fiscal year's snapshot exactly once")
 }
 
-j5 <- j5 |>
-  semi_join(snap_source, by = c("SNAPSHOT", "rank" = "keep")) |>
-  select(-file, -rank)
-
-message("Snapshots read: ",
-        paste(sort(unique(as.Date(j5$SNAPSHOT, "%m/%d/%Y"))), collapse = ", "))
+j5 <- select(j5, -file)
 
 # ---- chapters -----------------------------------------------------------
 
