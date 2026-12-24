@@ -150,7 +150,8 @@ before 2018-09-30.
 ### `national_monthly.csv`
 
 One row per month: national filings for all chapters in the month (1-month
-period). Months ending 2013-01-31 to 2026-06-30.
+period). Months ending 2007-01-31 to 2026-06-30. 2007 to 2012 come from PACER
+copies of the same F-2 table, later months from the U.S. Courts website.
 
 Columns: `DATE` (last day of the month), then the
 [filing-count columns](#filing-count-columns). `BCHAP_12` is `NA` from
@@ -208,18 +209,19 @@ The districts add up to the national file.
 ### `district_monthly.csv`
 
 One row per district and month: filings for all chapters in the month (1-month
-period). Months ending 2013-01-31 to 2026-06-30.
+period). Months ending 2007-01-31 to 2026-06-30. 2007 to 2012 come from PACER
+copies of the same F-2 table, later months from the U.S. Courts website.
 
 Columns: `DATE`, `DISTRICT`, `STATE`, `CIRCUIT`, then the
 [filing-count columns](#filing-count-columns). `NA` pattern as in
 `national_monthly.csv`. Arkansas as in `district_quarterly_all.csv`, with the
-change at 2018-07-31 (`ARKANSAS EASTERN` / `WESTERN` 2013-01-31 to 2018-06-30,
+change at 2018-07-31 (`ARKANSAS EASTERN` / `WESTERN` 2007-01-31 to 2018-06-30,
 `ARKANSAS` from 2018-07-31).
 
 ## County files
 
 Both county files have one row per county and date, for every county in
-every date (3,255 counties). Counts are **12-month periods ending on `DATE`**,
+every date (3,256 counties). Counts are **12-month periods ending on `DATE`**,
 by the county of residence of the (first) debtor, which may differ from where
 a business operates. A county that appears in several court districts is
 summed over them.
@@ -237,7 +239,7 @@ filings**: the U.S. Courts F-5A table appears to list only counties with
 filings. The files still keep these as `NA`, following the rule that `NA`
 means "not reported in the source table". The evidence:
 
-- Since 2013, the 408 counties that are `NA` in at least one period are small:
+- Since 2013, the 409 counties that are `NA` in at least one period are small:
   their median 12-month `TOTAL_FILINGS` when reported is 2, against 60 for the
   2,847 counties that are never `NA`.
 - FIPS 51515 (Bedford city, Virginia) merged into Bedford County in 2013. Its
@@ -245,10 +247,9 @@ means "not reported in the source table". The evidence:
   it is `NA` from 2016-06-30 on.
 
 Set these `NA`s to zero only if that assumption suits your use. One
-exception: for 2008-09-30 to 2012-12-31 (FJC-based, below), the build drops a
-county and date when the county had no FJC filings in the last quarter of the
-12 months, so there `NA` means zero filings in that quarter, and the 12-month
-count may be above zero. `BCHAP_12` is also `NA` for every county from
+exception: for the four FJC-based dates (below), the build drops a county when
+it had no FJC filings in the last quarter of the 12 months, so there `NA` means
+zero filings in that quarter, and the 12-month count may be above zero. `BCHAP_12` is also `NA` for every county from
 2018-09-30 onward. From 2018-09-30 `TOTAL_FILINGS` includes chapters 9 and 15,
 which have no column here.
 
@@ -257,24 +258,26 @@ Sources (all via `0-data/uscourts/f5a/f5a.csv`, built by
 
 | Dates | Source |
 |---|---|
-| 1990-12-31 to 2003-12-31 | County data shared by Ernie Goss (calendar years; see [0-data/uscourts/README.md](../0-data/uscourts/README.md)). |
-| 2008-09-30 to 2012-12-31 | Rolling 12-month sums of FJC IDB case counts by debtor county (`0-data/fjc/IDB/f5a_quarterly.csv`, quarterly counts from the quarter ending 2007-12-31). The first full 12 months end 2008-09-30. |
-| 2013-03-31 onward | U.S. Courts F-5A tables, one per quarter (54 tables, 2013-03-31 to 2026-06-30). |
+| 1990-12-31 to 2003-12-31, except 1998 | County data shared by Ernie Goss (calendar years; see [0-data/uscourts/README.md](../0-data/uscourts/README.md)). |
+| 1998-12-31; 2004-12-31 to 2008-12-31 (calendar years); 2009-09-30; 2010-03-31 to 2012-12-31 (every quarter) | U.S. Courts F-5A tables from PACER (`0-data/uscourts/f5a/pacer_counties.zip`). The 1998 table matches the Goss data exactly. |
+| 2008-09-30, 2009-03-31, 2009-06-30, 2009-12-31 | Rolling 12-month sums of FJC IDB case counts by debtor county (`0-data/fjc/IDB/f5a_quarterly.csv`), because there is no F-5A table for these dates. |
+| 2013-03-31 onward | U.S. Courts F-5A tables from the website, one per quarter (54 tables, 2013-03-31 to 2026-06-30). |
 
-The FJC-based values are used only for dates with no F-5A table; from
-2013-03-31 every date has one, so the FJC values are dropped there. The two
-sources are built differently (FJC case snapshots by first-debtor county
-versus the published table), but the switch causes no material break:
+How the sources compare with the national F-2 totals (four quarters added up),
+summed over all counties:
 
-- Summed over all counties, total filings are 0.1% to 0.3% above the national
-  F-2 total on the FJC-based dates and within 0.1% of it from 2013-03-31
-  through 2014. For chapter 12 the FJC-based sums are up to 1.4% high (517
-  against 510 at 2012-12-31), then within 0.5%.
-- Where both sources exist (2013-03-31 to 2019-09-30), the FJC totals are
-  within 0.3% of the F-5A totals. Apart from the three dates below, about 99%
-  of counties agree to within 5% or one filing on each date.
+- F-5A tables, 2004 to 2014: within 0.2% for total filings, except 2006-12-31
+  (0.6% low). Chapter 12 is within 0.6%, except 2006-12-31 (348 against 354)
+  and 2007-12-31 (376 against 364). The two tables are published separately
+  and revised at different times.
+- The four FJC-based dates: 0.2% to 0.3% high for total filings and up to 0.6%
+  high for chapter 12.
+- Where both FJC counts and an F-5A table exist, their totals are within 0.3%
+  of each other. From 2013 on, apart from the three dates below, about 99% of
+  counties agree to within 5% or one filing on each date.
 
-There are no county data for 2004 to mid-2008.
+In the 2008-12-31 table the county rows add up to 14 filings less than its own
+total (12 in Minnesota, 2 in North Carolina Middle).
 
 **Known problem in the source: 2014-12-31, 2015-03-31 and 2015-06-30.** On
 these three dates the published F-5A tables credit about 2% to 3% of all
@@ -290,13 +293,13 @@ only; `county_12months.csv` for all three dates.
 
 ### `county_annual.csv`
 
-Calendar years: the 12-month periods ending December 31. Dates 1990-12-31 to
-2003-12-31 and 2008-12-31 to 2025-12-31.
+Calendar years: the 12-month periods ending December 31, every year from
+1990-12-31 to 2025-12-31.
 
 ### `county_12months.csv`
 
-Every available 12-month period: 1990-12-31 to 2003-12-31 (annual, from the
-Goss data), then every quarter end from 2008-09-30 to 2026-06-30. Consecutive
+Every available 12-month period: each year end from 1990-12-31 to 2007-12-31,
+then every quarter end from 2008-09-30 to 2026-06-30. Consecutive quarterly
 rows for the same county overlap by 9 months, so do not add them up.
 
 ## FJC case-level files
