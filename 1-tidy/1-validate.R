@@ -18,6 +18,8 @@ suppressPackageStartupMessages({
   library(tidyverse)
 })
 
+source("R/read-parsed.R")
+
 tidy_dir <- "1-tidy/bankruptcy"
 
 read_tidy <- function(file) {
@@ -85,8 +87,8 @@ mismatches <- function(x, y, keys, cols = count_cols) {
 
 # ---- raw: quarterly and monthly -----------------------------------------
 
-quarterly <- read_rds("0-data/uscourts/f2_three/f2_three.rds")
-monthly   <- read_rds("0-data/uscourts/f2_one/f2_one.rds")
+quarterly <- read_parsed("0-data/uscourts/f2_three/f2_three.csv")
+monthly   <- read_parsed("0-data/uscourts/f2_one/f2_one.csv")
 
 last_quarter <- max(quarterly$DATE[!is.na(quarterly$impute)])
 last_month   <- max(monthly$DATE)
