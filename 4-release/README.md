@@ -13,9 +13,17 @@ Tick **First release** the first time on each site. Fill in **Revision** (`r2`) 
 
 If a run fails, run it again with the same choices. It does not publish the same version twice. The one exception: if the first release did reach Zenodo, untick **First release**.
 
-## Setup
+## Setup (once)
 
-Two [Actions secrets](https://docs.github.com/actions/security-guides/using-secrets-in-github-actions) with Zenodo tokens (scopes `deposit:write` and `deposit:actions`): `ZENODO_TOKEN` and `ZENODO_SANDBOX_TOKEN`. Leave the repository switched off in Zenodo's own GitHub settings, which would make a second record for each release.
+The workflow needs two Zenodo tokens: one for the test site (sandbox) and one for the real site. Do the sandbox first; the real one can wait until the trial has worked.
+
+1. Create an account on [sandbox.zenodo.org](https://sandbox.zenodo.org/). It is separate from a zenodo.org account.
+2. Open the sandbox's [new token page](https://sandbox.zenodo.org/account/settings/applications/tokens/new/). Give the token a name, tick `deposit:write` and `deposit:actions`, and create it. Copy it right away: it is shown only once.
+3. Open this repository's [new secret page](https://github.com/rdinter/historical-bankruptcies/settings/secrets/actions/new). Name the secret `ZENODO_SANDBOX_TOKEN`, paste the token and save.
+4. Do the trial release (above, with **sandbox** and **First release**).
+5. Repeat steps 1 to 3 on [zenodo.org](https://zenodo.org/) with its own [new token page](https://zenodo.org/account/settings/applications/tokens/new/), and name the secret `ZENODO_TOKEN`.
+
+Never put a token in a file, an issue or a pull request. Leave this repository switched off on Zenodo's [GitHub page](https://zenodo.org/account/settings/github/), which would make a second record for each release.
 
 ## Files
 
