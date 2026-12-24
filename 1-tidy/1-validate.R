@@ -9,6 +9,7 @@
 #  - 2025-03-31 was published as zero chapter 12 filings because the tidy
 #    step padded quarters up to today's date
 #  - BCHAP_12 was published as 0 after 2018 even though it is not reported
+#  - October and November months were given the previous fiscal year
 
 # ---- start --------------------------------------------------------------
 
@@ -99,6 +100,17 @@ check_none(
   monthly |> count(DATE, DISTRICT_NS) |> filter(n > 1),
   "raw monthly: duplicate district-month rows"
 )
+
+# Federal fiscal year: October 1 to September 30. Month-end dates in October
+#  and November were once given the previous fiscal year.
+for (d in list(list(quarterly, "quarterly"), list(monthly, "monthly"))) {
+  check_none(
+    d[[1]] |>
+      filter(FISCAL_YEAR != year(DATE %m+% months(3))) |>
+      distinct(DATE, FISCAL_YEAR),
+    paste0("raw ", d[[2]], ": FISCAL_YEAR does not match October-September")
+  )
+}
 
 check_none(
   missing_periods(quarterly$DATE[!is.na(quarterly$impute)], "quarter"),
