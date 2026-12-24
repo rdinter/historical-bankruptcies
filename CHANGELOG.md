@@ -4,6 +4,28 @@ Data corrections and changes to the published files in
 [1-tidy/bankruptcy/](1-tidy/bankruptcy/), newest first. Column meanings are in
 the [data dictionary](1-tidy/DATA_DICTIONARY.md).
 
+## 2026-12-24: chapter codes in the FJC case files ([#23](https://github.com/rdinter/historical-bankruptcies/pull/23))
+
+`ch12_bankruptcy.csv` and `ch12_bankruptcy_f2008.csv` (numbers for the second
+file in brackets):
+
+- **Wrong chapters fixed.** An old code table was applied to every case, which
+  turned chapter 9 into 12 and chapter 7 into 13. 151 (122) chapter 9 cases are
+  removed, and chapter 7 cases no longer show as 13 in `org_chap`, `crnt_chap`
+  and `cl_chap`.
+- **Three more years.** The data now run through fiscal year 2026. 890 (887)
+  cases are added, for 9,730 (8,237) in all, and older cases have their latest
+  closing date, result and amounts.
+- `result` is `open` for cases still open. It was missing.
+- `D1CNTY` is 5-digit text and keeps its leading zero (`05147`, not `5147`), so
+  1,174 more cases in states 01 to 09 now have county coordinates.
+
+## 2026-12-24: `debt_limit` and `closed` in the FJC case files ([#19](https://github.com/rdinter/historical-bankruptcies/pull/19))
+
+- `debt_limit` is the chapter 12 debt limit in effect when the case was filed.
+  It was 1,500,000 in every row.
+- `closed` is `FALSE` for cases still open. It was `TRUE` in every row.
+
 ## 2026-12-24: older monthly and county data from PACER ([#26](https://github.com/rdinter/historical-bankruptcies/pull/26))
 
 - `national_monthly.csv` and `district_monthly.csv` start at 2007-01-31
