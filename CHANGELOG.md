@@ -4,6 +4,12 @@ Data corrections and changes to the published files in
 [1-tidy/bankruptcy/](1-tidy/bankruptcy/), newest first. Column meanings are in
 the [data dictionary](1-tidy/DATA_DICTIONARY.md).
 
+## 2026-12-24: U.S. Courts data through 2026-09-30
+
+- One more quarter in the monthly, quarterly and county files. No existing row
+  changed, except 2026 in `national_annual.csv`: fiscal 2026 is now complete,
+  with 361 chapter 12 filings.
+
 ## 2026-12-24: chapter codes in the FJC case files ([#23](https://github.com/rdinter/historical-bankruptcies/pull/23))
 
 `ch12_bankruptcy.csv` and `ch12_bankruptcy_f2008.csv` (numbers for the second
