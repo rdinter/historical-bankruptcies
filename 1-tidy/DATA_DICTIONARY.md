@@ -15,7 +15,8 @@ from the files as of the latest data update (U.S. Courts data through
   filings were reported. Common reasons for `NA`: the source table format did
   not have that column at the time, a district was reported under a different
   name in that period (Arkansas, below), or a county had no row in the source
-  table for that period.
+  table for that period (in the county files this most likely means zero
+  filings; see [County files](#county-files)).
 - **`DATE` is the last day of the period** (month end or quarter end), written
   `YYYY-MM-DD`.
 - **Length of the period.** The U.S. Courts F-2 tables come in three versions:
@@ -28,9 +29,12 @@ from the files as of the latest data update (U.S. Courts data through
   October 1 to September 30 and is named after the year it ends in: fiscal
   2026 is 2025-10-01 to 2026-09-30. Columns and files say "fiscal" when they
   use it; everything else is calendar.
-- **Chapter 12 starts in late 1986.** It took effect on 1986-11-26. The tidy
-  quarterly files start with the quarter ending 1987-03-31 (or later); the
-  quarter ending 1986-12-31 is in the raw data but not in the tidy files.
+- **Chapter 12 starts in late 1986.** It took effect on 1986-11-26. The
+  chapter 12 series start with the quarter ending 1987-03-31 (or later). The
+  combined F-2 three-month file (`0-data/uscourts/f2_three/f2_three.csv`) has
+  rows dated 1986-12-31, but they hold no chapter 12 values (no district has a
+  reported or imputed value), so there is no separate value for that quarter.
+  See [`national_annual.csv`](#national_annualcsv).
 - **Districts.** `DISTRICT` is the bankruptcy court district in upper case
   (95 distinct values, including Guam, Puerto Rico, the Virgin Islands and the
   Northern Mariana Islands), `STATE` the state or territory (55 values) and
@@ -70,8 +74,11 @@ How the columns relate:
   `TOTAL_BUSINESS_FILINGS = BCHAP_7 + BCHAP_11 + BCHAP_13 + TOTAL_BCHAP_OTHER`.
 - Before that date `TOTAL_FILINGS` is larger than
   `CHAP_7 + CHAP_11 + CHAP_12 + CHAP_13` (nationally by 3 to 85 cases a
-  quarter), because the older tables did not list the remaining chapters
-  separately. In the national quarterly file `CHAP_12` equals `BCHAP_12` in
+  quarter, median about 20), because the older tables did not list the
+  remaining chapters separately. The difference is chapters 9 and 15 (and
+  section 304 cases, which chapter 15 replaced in October 2005): from
+  2018-09-30, when the tables report them, the national difference is exactly
+  `CHAP_9 + CHAP_15` in every quarter (median 36). In the national quarterly file `CHAP_12` equals `BCHAP_12` in
   every quarter before 2018-09-30: chapter 12 filings were all counted as
   business filings.
 - **`BCHAP_12` is `NA` from 2018-09-30 (monthly: 2018-07-31) onward**, because
@@ -98,12 +105,20 @@ national quarterly chapter 12 counts (including imputed quarters, below).
 | `QUARTERS_IMPUTED` | How many of those quarters are imputed. |
 | `COMPLETE` | `TRUE` when `QUARTERS` is 4. |
 
-- **Partial years.** Fiscal 1987 has 3 quarters (the quarter ending
-  1986-12-31 is not included) and fiscal 2026 has 3 (through 2026-06-30);
-  calendar 2026 has 2. Their `COMPLETE` / `COMPLETE_FISCAL` is `FALSE`. Do not
+- **Partial years.** Fiscal 1987 has 3 quarters and fiscal 2026 has 3
+  (through 2026-06-30); calendar 2026 has 2. Fiscal 1987 has 3 because chapter
+  12 took effect on 1986-11-26 and the quarterly series starts with the quarter
+  ending 1987-03-31: there is no value for the quarter ending 1986-12-31 (see
+  [Conventions](#conventions-used-in-all-files)). Before 1995-12-31 the
+  quarters are imputed from twelve-month F-2 tables (below), so the roughly
+  five weeks of filings from 1986-11-26 to 1986-12-31 have no quarter of their
+  own. Whether they are counted in the imputed 1987-03-31 quarter, or not at
+  all, is not established. Calendar 1986 has no row. Their `COMPLETE` / `COMPLETE_FISCAL` is `FALSE`. Do not
   compare an incomplete year with full years.
 - **Imputed years.** All quarters before 1995-12-31 are imputed (calendar
   1987 to 1995 and fiscal 1987 to 1995; calendar 1995 has 3 imputed quarters).
+  They were back-solved from the twelve-month F-2 tables (method in
+  [0-data/uscourts/archived/README.md](../0-data/uscourts/archived/README.md)).
   Imputed totals can be fractional, for example 6535.5 in calendar 1987.
 - No column is `NA` in this file.
 
@@ -155,7 +170,9 @@ quarter.
 ### `district_quarterly_imputed.csv`
 
 Same as `district_quarterly.csv` but starting with the quarter ending
-1987-03-31 (to 2026-06-30), with one extra column.
+1987-03-31 (to 2026-06-30), with one extra column. It starts at 1987-03-31
+because there is no chapter 12 value for the quarter ending 1986-12-31 (see
+[Conventions](#conventions-used-in-all-files)).
 
 | Column | Meaning |
 |---|---|
@@ -210,14 +227,40 @@ summed over them.
 
 `NA` in a county file means the county had no row in the source table for
 that period: all count columns are then `NA` together. About 40 to 180
-counties a year are `NA`. `BCHAP_12` is also `NA` for every county from
+counties a year are `NA`. **A county with no row most likely had zero
+filings**: the U.S. Courts F-5A table appears to list only counties with
+filings. The files still keep these as `NA`, following the rule that `NA`
+means "not reported in the source table". The evidence:
+
+- Since 2013, the 408 counties that are `NA` in at least one period are small:
+  their median 12-month `TOTAL_FILINGS` when reported is 2, against 60 for the
+  2,847 counties that are never `NA`.
+- FIPS 51515 (Bedford city, Virginia) merged into Bedford County in 2013. Its
+  reported filings fall from about 20 a year in 2013 to 2 by 2016-03-31, and
+  it is `NA` from 2016-06-30 on.
+
+Set these `NA`s to zero only if that assumption suits your use. One
+exception: for 2008-09-30 to 2012-12-31 (FJC-based, below), the build drops a
+county and date when the county had no FJC filings in the last quarter of the
+12 months, so there `NA` means zero filings in that quarter, and the 12-month
+count may be above zero. `BCHAP_12` is also `NA` for every county from
 2018-09-30 onward. From 2018-09-30 `TOTAL_FILINGS` includes chapters 9 and 15,
 which have no column here.
 
-Sources: 1990 to 2003 come from county data shared by Ernie Goss
-(calendar years; see [0-data/uscourts/README.md](../0-data/uscourts/README.md));
-2008-09-30 onward come from the F-5A tables (`0-data/uscourts/f5a/f5a.csv`).
-There are no county data for 2004 to mid-2008.
+Sources (all via `0-data/uscourts/f5a/f5a.csv`, built by
+`0-data/0-uscourts-f5a.R`, apart from the Goss data):
+
+| Dates | Source |
+|---|---|
+| 1990-12-31 to 2003-12-31 | County data shared by Ernie Goss (calendar years; see [0-data/uscourts/README.md](../0-data/uscourts/README.md)). |
+| 2008-09-30 to 2012-12-31 | Rolling 12-month sums of FJC IDB case counts by debtor county (`0-data/fjc/IDB/f5a_quarterly.csv`, quarterly counts from the quarter ending 2007-12-31). The first full 12 months end 2008-09-30. |
+| 2013-03-31 onward | U.S. Courts F-5A tables, one per quarter (54 tables, 2013-03-31 to 2026-06-30). |
+
+The FJC-based values are used only for dates with no F-5A table; from
+2013-03-31 every date has one, so the FJC values are dropped there. The two
+sources are built differently (FJC case snapshots by first-debtor county
+versus the published table), so check for a break between 2012-12-31 and
+2013-03-31 before relying on changes across it. There are no county data for 2004 to mid-2008.
 
 ### `county_annual.csv`
 
@@ -245,51 +288,70 @@ Each case appears once, from its latest snapshot. `ch12_bankruptcy.csv` has
 run through fiscal year 2023 (ending 2023-09-30); they are updated separately
 from the U.S. Courts files.
 
-Most columns are FJC IDB variables and keep their FJC name and codes; see the
-FJC IDB codebook for full code lists. Dollar amounts are in dollars as
-reported in the case.
+Most columns are FJC IDB variables and keep their FJC name and codes. Code
+meanings below are from the FJC codebook, *Bankruptcy Petition NewSTATS
+Snapshots Database (BPNS) Codebook*, February 2023 (file "rev 02282023"),
+linked from the IDB page above:
+<https://www.fjc.gov/sites/default/files/idb/codebooks/Bankruptcy%20IDB%20Online%20Codebook%20rev%2002282023.pdf>.
+Several codes changed over time; the codebook gives separate code lists for
+cases filed before April 1991, April 1991 to about 2006-10-16, and from
+2006-10-17 (when courts moved to CM/ECF 3.1). The lists below follow the
+original filing date (`start`). Values marked "not in the codebook" appear in
+the data but the codebook does not define them for that period.
 
 | Column | Meaning |
 |---|---|
-| `D1CNTY` | County FIPS code of the first debtor. Stored as a number, so leading zeros are dropped (4 digits for states 01 to 09). |
+| `D1CNTY` | County of residence of the first-listed debtor, as a 5-digit FIPS code (2 state + 3 county digits; codebook). `88888` = outside home state, `99999` = outside the U.S. (13 cases). **In these files it is stored as a number, so leading zeros are dropped**: 1,174 cases have 4 digits (states 01 to 09). Pad to 5 digits before joining. A later PR (#23, pending) keeps the zeros. |
 | `INTPTLAT`, `INTPTLONG` | Latitude and longitude of the centre of `D1CNTY` (2015 Census Gazetteer). `NA` when the county did not match. |
 | `CASEKEY` | FJC case identifier (with the `BK` prefix removed). Text with leading zeros; read it as text. |
 | `start_year` | Calendar year of `start`. |
 | `FILEFY` | FJC fiscal year of filing. It can differ from the fiscal year of `start` (277 cases) because `start` uses the original filing date for reopened or transferred cases. |
 | `D1ZIP` | ZIP code of the first debtor as given by FJC, mostly 9 digits (ZIP+4, often ending `0000`). Text with leading zeros. |
 | `DISTRICT_NS` | Court district abbreviation (for example `DE`, `FLN`). |
-| `NOB` | FJC nature-of-business code (for example `n`, `f`, `z`). See the FJC codebook. |
+| `NOB` | Nature of business, for business bankruptcies only (codebook). From 2006-10-17: `s` stockbroker, `c` commodity broker, `b` clearing bank, `x` railroad, `r` single asset real estate, `h` health care business, `n` non-profit organization, `o` other, blank (`NA`) consumer debt; a trailing `t` marked tax-exempt before January 2011. April 1991 to 2006-10-16: `1` farming, `2` professional, `3` retail/wholesale, `4` transportation, `5` manufacturing/mining, `6` construction, `7` real estate, `8` other business, `9` stockbroker or commodity broker, `0` railroad/non-business/no category, `Z` out of range, blank missing (before April 1991 the same without `9`, plus `X` not collected). The codebook says the field was not required June 1998 to 2006-10-16, and lists `!`, `?`, `f`, `p`, `m`, `t`, `u`, `w` as unexplained values in older cases. **Caution:** 7,726 of the 7,818 cases filed from 2006-10-17 have `n`, which the codebook defines as non-profit organization; that is implausible for chapter 12 debtors, and the codebook does not explain it. Lower-case `z` (453 older cases) may be the codebook's `Z` (out of range); the codebook does not say. |
 | `debt_limit` | Intended to be the chapter 12 debt limit in effect at filing, in dollars. **Currently 1,500,000 in every row; see the note below.** |
 | `result` | Outcome grouped from the FJC disposition code of the first debtor: `discharge`, `dismiss`, `transfer`, `withheld` or `other`. `NA` for cases still open at the end of the data. |
-| `PRFILE` | Prior filing by the debtor (`Y`/`N`). |
-| `D1FPRSE`, `D2FPRSE` | First / second debtor filed pro se, without a lawyer (`y`/`n`). `D2FPRSE` is `NA` when there is no second debtor. |
-| `JOINT` | Joint petition (`y`/`n`). |
-| `ECRDTRS` | FJC estimated-number-of-creditors code. See the FJC codebook. |
-| `DBTRTYP` | FJC type-of-debtor code (for example `i`, `p`, `u`). See the FJC codebook. |
-| `CASETYP` | `v` (voluntary) in every row. |
+| `PRFILE` | Whether the debtors filed a bankruptcy case in the previous 8 years, as reported on the petition (codebook: `y`/`n`; these files have upper case `Y`/`N`). `NA` = not reported. |
+| `D1FPRSE`, `D2FPRSE` | Whether the first / second listed debtor was pro se (not represented by an attorney) as of the latest record: `y` pro se, `n` not pro se (codebook). Before the separate debtor 2 field (2006-10-17), a single case-level value was stored in `D1FPRSE`, `y` meaning at least one debtor was pro se. `D2FPRSE` is `NA` when there is no second debtor. |
+| `JOINT` | `y` joint petition (by spouses), `n` individual petition (codebook). The codebook notes it is not generally updated in the original case when a case is split. |
+| `ECRDTRS` | Estimated number of creditors at filing, as a range code (codebook). From 2006-10-17: `A` 1-49, `B` 50-99, `C` 100-199, `D` 200-999, `E` 1,000-5,000, `F` 5,001-10,000, `G` 10,001-25,000, `H` 25,001-50,000, `I` 50,001-100,000, `J` over 100,000, `0` no category checked. April 1991 to 2006-10-16: `1` 1-15, `2` 16-49, `3` 50-99, `4` 100-199, `5` 200-999, `6` 1,000 or more, `0` no category. Before April 1991: `1` 1-15, `2` 16-49, `3` 50-99, `4` 100-999, `5` 1,000 or more, `0` no category, `X` not collected in this format. The letter codes also appear in 339 cases with an original filing date before 2006-10-17 (for example reopened or converted cases), so read the code by its letter or digit rather than by `start` alone. |
+| `DBTRTYP` | Legal form of the debtor (codebook). From 2006-10-17: `i` individual, `p` partnership, `u` corporation (publicly or closely held), LLP or LLC, `n` other, `!` missing. Older cases use digit codes, for example `0` non-business filing/no category checked and `6` other (June 1998 to 2006-10-16), and `X` (not collected before 1991, railroad June 1998 to 2006). `?` = missing. The letter codes also appear in many older cases (1,152 cases filed before 2006-10-17). |
+| `CASETYP` | `v` voluntary, `i` involuntary petition (codebook). Every row here is `v`; chapter 12 cases can only be voluntary. |
 | `org_chap`, `crnt_chap`, `cl_chap` | Chapter at original filing, currently (latest report) and at closing: `11`, `12` or `13`. Old FJC chapter codes before 2005-10-16 are converted to chapter numbers. `cl_chap` is `NA` for open cases. |
-| `SEQ` | FJC sequence number: how many times the case has been reopened (0 = never). |
+| `SEQ` | Whether the case is an original filing or a reopening (codebook): `0` original, `1` first reopen, `2` second reopen, and so on to `9`. `!` is an invalid value (1 case here; the codebook notes such values in several extracts). |
 | `start` | Filing date: the original filing date for split, transferred or reopened cases, otherwise the filing date. |
 | `close` | Closing date. **For cases still open, set to the end of the last fiscal year in the data (2023-09-30).** |
 | `closed` | `TRUE` in every row; see the note below. Use `result` or `cl_chap` (`NA` = open) instead. |
 | `duration`, `duration_day` | `close - start`, in days. |
 | `duration_weeks` | The same in weeks (fractional). |
 | `duration_months` | Number of calendar months between `start` and `close`. |
-| `assets` | Total assets (FJC `TOTASSTS`), dollars. |
-| `real_property`, `personal_property` | Real and personal property (`REALPROP`, `PERSPROP`), dollars. |
-| `liabilities` | Total liabilities (`TOTLBLTS`), dollars. |
-| `secured` | Secured claims (`SECURED`), dollars. |
-| `unsecured1`, `unsecured2` | Unsecured priority and unsecured non-priority claims (`UNSECPR`, `UNSECNPR`), dollars. |
-| `debts`, `discharged`, `not_discharged` | Total debts, discharged debts and debts not discharged (`TOTDBT`, `DSCHRGD`, `NDSCHRGD`), dollars. |
-| `income_average`, `income_current` | Average and current monthly income (`AVGMNTHI`, `CNTMNTHI`), dollars per month. |
-| `expenses_average` | Average monthly expenses (`AVGMNTHE`), dollars per month. |
+| `assets` | Total assets (FJC `TOTASSTS`): real property (Schedule A) plus personal property (Schedule B), from the Summary of Schedules. |
+| `real_property`, `personal_property` | Real property from Schedule A (`REALPROP`) and personal property from Schedule B (`PERSPROP`). |
+| `liabilities` | Total liabilities (`TOTLBLTS`): secured (Schedule D) + unsecured priority (Schedule E) + unsecured non-priority (Schedule F) claims, with missing parts counted as zero. |
+| `secured` | Secured claims, Schedule D (`SECURED`). |
+| `unsecured1`, `unsecured2` | Unsecured priority claims, Schedule E (`UNSECPR`), and unsecured non-priority claims, Schedule F (`UNSECNPR`). |
+| `debts` | Total debt (`TOTDBT`) = `discharged` + `not_discharged`. Missing when `not_discharged` is missing. It can differ from `liabilities` because missing parts count as missing here, not zero. |
+| `discharged` | Debt presumptively discharged (`DSCHRGD`): secured + unsecured priority + unsecured non-priority claims minus non-dischargeable debt, missing if any part is missing. Based on assumptions set out in BAPCPA; **not** the actual amount discharged in the case. |
+| `not_discharged` | Predominantly non-dischargeable debt from Schedules E and F (`NDSCHRGD`): domestic support, taxes owed to governments, student loans, pension obligations and similar. |
+| `income_current` | Current monthly income (`CNTMNTHI`) from the means-test form (22A, 22B or 22C, for chapters 7, 11 and 13). |
+| `income_average` | Average monthly income from Schedule I (`AVGMNTHI`). |
+| `expenses_average` | Average monthly expenses from Schedule J (`AVGMNTHE`). |
 | `zip` | First 5 digits of `D1ZIP` (text, leading zeros kept). |
 | `latitude`, `longitude` | Location of `zip` from the `zipcodeR` package. `NA` when the ZIP did not match. |
 | `lat`, `long` | `latitude` / `longitude`, or the county centre (`INTPTLAT` / `INTPTLONG`) when the ZIP did not match. |
 
+Notes on the money columns, from the codebook: the values are provided by
+the debtors and not validated by the courts; they reflect the case record at
+the time of the snapshot, so may include amended schedules; and BAPCPA
+requires them only for individual debtors with mainly consumer debts, so
+they are often missing for chapter 12 cases. The codebook does not state the unit; the
+values read as whole dollars (monthly amounts for the income and expense
+columns). The codebook does not say which form chapter 12 debtors use for
+current monthly income.
+
 `NA` in the financial and debtor columns means FJC did not report the value
 for that case. Many cases have `NA` for `debts`, `discharged` and the income
-columns.
+columns (for example `income_current` in 4,919 of 8,991 cases).
 
 **Known problems in these two files (not yet fixed):**
 
@@ -297,6 +359,6 @@ columns.
   when the limit was higher. The code compares the filing date with the
   cut-off dates before converting it from text to a date, so the comparison
   is wrong. Do not use this column; the limits over time are in the
-  [FAQ](../FAQ.md).
+  [FAQ](../FAQ.md). Fixed in PR #19 (pending).
 - `closed` is `TRUE` in every row because it is computed over the whole file,
-  not per case.
+  not per case. Fixed in PR #19 (pending).
