@@ -4,11 +4,9 @@
 #  site. The .md files and figures it writes are not in git (see .gitignore).
 #  To look at them locally, run from the repository root:
 #   Rscript render-site.R
-#
-# 2-eda/2-eda-maps-fjc.Rmd is not here: it needs packages that have left CRAN,
-#  so its last output stays in git.
 
-pages <- c("FAQ.Rmd", "2-eda/2-eda-time.Rmd", "2-eda/2-eda-maps.Rmd")
+pages <- c("FAQ.Rmd", "2-eda/2-eda-time.Rmd", "2-eda/2-eda-maps.Rmd",
+           "2-eda/2-eda-maps-fjc.Rmd")
 
 for (page in pages) {
   message("Rendering ", page)

@@ -35,6 +35,10 @@ For most users, the raw data are of the most importance and they are referenced 
 
 The [website](https://www.robertdinterman.com/historical-bankruptcies/) is built by GitHub Actions ([site.yml](.github/workflows/site.yml)) when data or pages change on `main`. The rendered pages and their figures are not in this repository. To make them yourself, run `Rscript render-site.R`.
 
+## Updates
+
+GitHub Actions checks U.S. Courts for a new quarter every week ([update.yml](.github/workflows/update.yml)). When there is one, it opens a pull request with the new data, or an issue if something went wrong. To do the same by hand, run `Rscript update-uscourts.R update`. The FJC case data come out once a year and are updated by hand ([automated.R](automated.R)).
+
 ## Packages Needed
 
 The scripts were last run with R 4.6. To install every package they need that is not already installed, run this from the repository root:
@@ -82,5 +86,3 @@ remotes::install_github("rdinter/usdarnass")
 - usdarnass - downloading data from NASS Quick Stats
 - zipcodeR - latitude and longitude for ZIP codes in the FJC data (replaces `zipcode`, which left CRAN)
 - zoo - quarters and other time series helpers
-
-`0-data/0-shapefiles.R` and `2-eda/2-eda-maps-fjc.Rmd` also load `maptools`, `rgdal`, `rgeos`, `sp`, `spdplyr` and `albersusa`, but no longer use them. `maptools`, `rgdal`, `rgeos` and `spdplyr` have left CRAN, so those `library()` lines need to be removed before the two files will run.

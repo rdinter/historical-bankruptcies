@@ -29,14 +29,3 @@ download.file(paste0("https://raw.githubusercontent.com/rdinter/",
                      "rdinter.github.io/master/_drafts/hexbins/",
                      "usa_hex.geojson"),
               paste0(data_source, "/usa_hex.geojson"))
-
-library("maptools")
-library("rgdal")
-library("rgeos")
-
-# us      <- readOGR(paste0(data_source, "/us_states_hexgrid.geojson"),
-#                    "OGRGeoJSON")
-# centers <- cbind.data.frame(data.frame(gCentroid(us, byid = T),
-#                                        id = us@data$iso3166_2))
-# us_map  <- fortify(us, region = "iso3166_2")
-# us_map$ST_ABRV <- us_map$id
