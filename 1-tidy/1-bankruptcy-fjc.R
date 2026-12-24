@@ -20,6 +20,8 @@ library("stringr")
 library("tidyverse")
 library("zipcodeR")
 
+source("R/fjc.R")
+
 # zipcode <- read_rds("0-data/zipcodes/zip_codes.rds") %>% 
 #   select(zip, latitude, longitude) %>% 
 #   mutate(zip = as.character(zip))
@@ -50,8 +52,7 @@ mondf(as.Date("2008-01-01"), Sys.Date())
 local_dir   <- "1-tidy/bankruptcy"
 if (!file.exists(local_dir)) dir.create(local_dir)
 
-# ---- ch12 ---------------------------------------------------------------
-
+# ---- case-level --------------------------------------------------------
 
 # Other variables to consider:
 #  # of creditors - ECRDTRS (estimated)
@@ -60,67 +61,61 @@ if (!file.exists(local_dir)) dir.create(local_dir)
 #  corporation - DBTRTYP (type of debtor) 
 #  involuntary - CASETYP (involuntary versus voluntary)
 
-farm <- read_rds("0-data/fjc/IDB/raw_ch12s_new.rds") %>% 
-  # Denote the debt limit at the time of filing
-  # $1,500,000 prior to BAPCPA
-  # $3,237,000 in 2005, adjusted every 3 years by CPI on April 1
-  # $3,544,525 in 2007
-  # $3,792,650 in 2010
-  # $4,031,575 in 2013
-  # $4,153,150 in 2016
-  # $4,441,400 in 2019
-  # $10,000,000 on 2019-08-23
-  # $11,097,350 on 2022-04-01
-  mutate(debt_limit = case_when(FILEDATE < "2005-10-17" ~ 1500000,
-                                FILEDATE < "2007-04-01" ~ 3237000,
-                                FILEDATE < "2010-04-01" ~ 3544525,
-                                FILEDATE < "2013-04-01" ~ 3792650,
-                                FILEDATE < "2016-04-01" ~ 4031575,
-                                FILEDATE < "2019-04-01" ~ 4153150,
-                                FILEDATE < "2019-08-23" ~ 4411400,
-                                FILEDATE < "2022-04-01" ~ 10000000,
-                                FILEDATE > "2022-04-01" ~ 11097350))
+ch12_limits <- read_ch12_limits()
+
+# One row per case from its latest snapshot, for both the farm and business
+#  files. end_fy_date stands in as the close date of cases still open.
+case_level <- function(raw, end_fy_date) {
+  raw %>% 
+    # Dates
+    mutate_at(vars(SNAPSHOT, ORGFLDT, FILEDATE, CLOSEDT,
+                   D1CHGDT, D2CHGDT, D1FDSPDT, D2FDSPDT),
+              ~as.Date(., format = "%m/%d/%Y")) %>% 
+    mutate(start = if_else(is.na(ORGFLDT), FILEDATE, ORGFLDT),
+           close = if_else(is.na(CLOSEDT), end_fy_date, CLOSEDT),
+           start_year = year(start),
+           # Family-farmer debt limit in force when the case was first filed
+           #  (start, the same date the durations count from). NA for cases
+           #  that start before chapter 12 existed.
+           debt_limit = ch12_debt_limit(start, ch12_limits)) %>% 
+    group_by(CASEKEY) %>% 
+    filter(SNAPSHOT == max(SNAPSHOT)) %>% 
+    ungroup() %>% 
+    mutate(duration = close - start,
+           duration_day = difftime(close, start, units = "days"),
+           duration_weeks = difftime(close, start, units = "weeks"),
+           duration_months = mondf(close, start),
+           closed = !is.na(CLOSEDT)) %>% 
+    select(CASEKEY, start_year, FILEFY, D1CNTY, D1ZIP, DISTRICT_NS, NOB,
+           debt_limit, result, PRFILE, D1FPRSE, JOINT, D2FPRSE, ECRDTRS,
+           DBTRTYP, CASETYP, org_chap, crnt_chap, cl_chap, SEQ,
+           duration, duration_day, duration_weeks, duration_months,
+           start, close,
+           closed,
+           assets = TOTASSTS,
+           real_property = REALPROP,
+           personal_property = PERSPROP,
+           liabilities = TOTLBLTS,
+           secured = SECURED,
+           unsecured1 = UNSECPR,
+           unsecured2 = UNSECNPR,
+           debts = TOTDBT,
+           discharged = DSCHRGD,
+           not_discharged = NDSCHRGD,
+           income_average = AVGMNTHI,
+           income_current = CNTMNTHI,
+           expenses_average = AVGMNTHE)
+}
+
+# ---- ch12 ---------------------------------------------------------------
+
+farm <- read_fjc_raw("0-data/fjc/IDB/raw_ch12s_new.csv")
 
 # Extract out the latest date of a close, convert it to date and use for the
 #  open cases.
 end_fy_date <- as.Date(paste0(max(farm$CLOSECY, na.rm = T), "-09-30"))
 
-j5 <- farm %>% 
-  # Dates
-  mutate_at(vars(ORGFLDT, FILEDATE, CLOSEDT,
-                 D1CHGDT, D2CHGDT, D1FDSPDT, D2FDSPDT),
-            ~as.Date(., format = "%m/%d/%Y")) %>% 
-  mutate(start = if_else(is.na(ORGFLDT), FILEDATE, ORGFLDT),
-         close = if_else(is.na(CLOSEDT), end_fy_date, CLOSEDT),
-         start_year = year(start)) %>% 
-  group_by(CASEKEY) %>% 
-  filter(SNAPSHOT == max(SNAPSHOT)) %>% 
-  ungroup() %>% 
-  mutate(duration = close - start,
-         duration_day = difftime(close, start, units = "days"),
-         duration_weeks = difftime(close, start, units = "weeks"),
-         duration_months = mondf(close, start),
-         closed = sum(!is.na(CLOSEDT)) > 0) %>% 
-  select(CASEKEY, start_year, FILEFY, D1CNTY, D1ZIP, DISTRICT_NS, NOB,
-         debt_limit, result, PRFILE, D1FPRSE, JOINT, D2FPRSE, ECRDTRS,
-         DBTRTYP, CASETYP, org_chap, crnt_chap, cl_chap, SEQ,
-         duration, duration_day, duration_weeks, duration_months,
-         start, close,
-         closed,
-         assets = TOTASSTS,
-         real_property = REALPROP,
-         personal_property = PERSPROP,
-         liabilities = TOTLBLTS,
-         secured = SECURED,
-         unsecured1 = UNSECPR,
-         unsecured2 = UNSECNPR,
-         debts = TOTDBT,
-         discharged = DSCHRGD,
-         not_discharged = NDSCHRGD,
-         income_average = AVGMNTHI,
-         income_current = CNTMNTHI,
-         expenses_average = AVGMNTHE)
-
+j5 <- case_level(farm, end_fy_date)
 
 county <- read_delim("0-data/shapefiles/raw/2015_Gaz_counties_national.zip",
                      "\t", escape_double = FALSE, trim_ws = TRUE) %>% 
@@ -147,94 +142,21 @@ write_csv(j8, paste0(local_dir, "/ch12_bankruptcy_f2008.csv"))
 
 # ---- business -----------------------------------------------------------
 
+# raw_business_new.csv is not committed (it is large), so this only runs
+#  where 0-data/0-fjc-parse.R has been run. Its outputs are not committed
+#  either. The chapter 13 debt limits that used to be computed here were never
+#  kept in the output, so they were removed.
+bus_file <- "0-data/fjc/IDB/raw_business_new.csv"
 
-bus <- read_rds("0-data/fjc/IDB/raw_business_new.rds") %>% 
-  # Denote the debt limit at the time of filing
-  # In 1978, limits were $100,000 and $350,000. Then changed in
-  # 1994 - $250,000 and $750,000
-  # 1998 - $270,000 and $807,000
-  # 2001 - $290,525 and $871,550
-  # 2004 - $307,675 and $922,975
-  # 2007 - $336,900 and $1,010,650
-  # 2010 - $360,475 and $1,081,400
-  # 2013 - $383,175 and $1,149,525
-  # 2016 - $394,725 and $1,184,200
-  # 2019 - $419,275 and $1,257,850
-mutate(ch13_unsec_limit = case_when(FILEDATE < "1994-04-01" ~ 100000,
-                                    FILEDATE < "1998-04-01" ~ 250000,
-                                    FILEDATE < "2001-04-01" ~ 270000,
-                                    FILEDATE < "2004-04-01" ~ 290525,
-                                    FILEDATE < "2007-04-01" ~ 307675,
-                                    FILEDATE < "2010-04-01" ~ 336900,
-                                    FILEDATE < "2013-04-01" ~ 360475,
-                                    FILEDATE < "2016-04-01" ~ 383175,
-                                    FILEDATE < "2019-04-01" ~ 394725,
-                                    FILEDATE < "2022-04-01" ~ 419275,
-                                    FILEDATE < "2022-06-22" ~ 465275,
-                                    FILEDATE > "2022-06-22" ~ 2750000),
-       ch13_sec_limit = case_when(FILEDATE < "1994-04-01" ~ 350000,
-                                  FILEDATE < "1998-04-01" ~ 750000,
-                                  FILEDATE < "2001-04-01" ~ 807000,
-                                  FILEDATE < "2004-04-01" ~ 871550,
-                                  FILEDATE < "2007-04-01" ~ 922975,
-                                  FILEDATE < "2010-04-01" ~ 1010650,
-                                  FILEDATE < "2013-04-01" ~ 1081400,
-                                  FILEDATE < "2016-04-01" ~ 1149525,
-                                  FILEDATE < "2019-04-01" ~ 1184200,
-                                  FILEDATE < "2022-04-01" ~ 1257850,
-                                  FILEDATE < "2022-06-22" ~ 1395875,
-                                  FILEDATE > "2022-06-22" ~ 2750000),
-       debt_limit = case_when(FILEDATE < "2005-10-17" ~ 1500000,
-                              FILEDATE < "2007-04-01" ~ 3237000,
-                              FILEDATE < "2010-04-01" ~ 3544525,
-                              FILEDATE < "2013-04-01" ~ 3792650,
-                              FILEDATE < "2016-04-01" ~ 4031575,
-                              FILEDATE < "2019-04-01" ~ 4153150,
-                              FILEDATE < "2019-08-23" ~ 4411400,
-                              FILEDATE < "2022-04-01" ~ 10000000,
-                              FILEDATE > "2022-04-01" ~ 11097350))
+if (file.exists(bus_file)) {
+  bus <- read_fjc_raw(bus_file)
 
-# Extract out the latest date of a close, convert it to date and use for the
-#  open cases.
-end_fy_date <- as.Date(paste0(max(farm$CLOSECY, na.rm = T), "-09-30"))
+  j5 <- case_level(bus, end_fy_date) %>% 
+    type_convert()
 
-j5 <- bus %>%
-  # Dates
-  mutate_at(vars(ORGFLDT, FILEDATE, CLOSEDT,
-                 D1CHGDT, D2CHGDT, D1FDSPDT, D2FDSPDT),
-            ~as.Date(., format = "%m/%d/%Y")) %>% 
-  mutate(start = if_else(is.na(ORGFLDT), FILEDATE, ORGFLDT),
-         close = if_else(is.na(CLOSEDT), end_fy_date, CLOSEDT),
-         start_year = year(start)) %>%
-  group_by(CASEKEY) %>%
-  filter(SNAPSHOT == max(SNAPSHOT)) %>% 
-  ungroup() %>% 
-  mutate(duration = close - start,
-         duration_day = difftime(close, start, units = "days"),
-         duration_weeks = difftime(close, start, units = "weeks"),
-         duration_months = mondf(close, start),
-         closed = sum(!is.na(CLOSEDT)) > 0) %>% 
-  select(CASEKEY, start_year, FILEFY, D1CNTY, D1ZIP, DISTRICT_NS, NOB,
-         debt_limit, result, PRFILE, D1FPRSE, JOINT, D2FPRSE, ECRDTRS,
-         DBTRTYP, CASETYP, org_chap, crnt_chap, cl_chap, SEQ,
-         duration, duration_day, duration_weeks, duration_months,
-         start, close,
-         closed,
-         assets = TOTASSTS,
-         real_property = REALPROP,
-         personal_property = PERSPROP,
-         liabilities = TOTLBLTS,
-         secured = SECURED,
-         unsecured1 = UNSECPR,
-         unsecured2 = UNSECNPR,
-         debts = TOTDBT,
-         discharged = DSCHRGD,
-         not_discharged = NDSCHRGD,
-         income_average = AVGMNTHI,
-         income_current = CNTMNTHI,
-         expenses_average = AVGMNTHE)
-
-
-write_csv(j5, paste0(local_dir, "/business_bankruptcy.csv"))
-write_rds(j5, paste0(local_dir, "/business_bankruptcy.rds"))
-
+  write_csv(j5, paste0(local_dir, "/business_bankruptcy.csv"))
+  write_rds(j5, paste0(local_dir, "/business_bankruptcy.rds"))
+} else {
+  message("Skipping business cases: ", bus_file, " not found. ",
+          "Run 0-data/0-fjc-parse.R to create it.")
+}
