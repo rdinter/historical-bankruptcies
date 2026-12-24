@@ -9,6 +9,7 @@
 #  - 2025-03-31 was published as zero chapter 12 filings because the tidy
 #    step padded quarters up to today's date
 #  - BCHAP_12 was published as 0 after 2018 even though it is not reported
+#  - October and November months were given the previous fiscal year
 
 # ---- start --------------------------------------------------------------
 
@@ -67,7 +68,8 @@ missing_periods <- function(dates, unit) {
 count_cols <- c("TOTAL_FILINGS", "CHAP_7", "CHAP_11", "CHAP_12", "CHAP_13",
                 "TOTAL_BUSINESS_FILINGS", "BCHAP_7", "BCHAP_11", "BCHAP_12",
                 "BCHAP_13", "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7",
-                "NBCHAP_11", "NBCHAP_13")
+                "NBCHAP_11", "NBCHAP_13",
+                "CHAP_9", "CHAP_15", "TOTAL_OTHER", "TOTAL_BCHAP_OTHER")
 
 # Compare two tables on `keys` and return rows where any shared count column
 #  differs (NA on one side only counts as a difference)
@@ -101,6 +103,17 @@ check_none(
   monthly |> count(DATE, DISTRICT_NS) |> filter(n > 1),
   "raw monthly: duplicate district-month rows"
 )
+
+# Federal fiscal year: October 1 to September 30. Month-end dates in October
+#  and November were once given the previous fiscal year.
+for (d in list(list(quarterly, "quarterly"), list(monthly, "monthly"))) {
+  check_none(
+    d[[1]] |>
+      filter(FISCAL_YEAR != year(DATE %m+% months(3))) |>
+      distinct(DATE, FISCAL_YEAR),
+    paste0("raw ", d[[2]], ": FISCAL_YEAR does not match October-September")
+  )
+}
 
 check_none(
   missing_periods(quarterly$DATE[!is.na(quarterly$impute)], "quarter"),
@@ -245,6 +258,35 @@ for (d in list(list(nat_qtr_all, "national_quarterly_all"),
     d[[1]] |> filter(DATE >= "2018-09-30", !is.na(BCHAP_12)) |>
       distinct(DATE),
     paste0(d[[2]], ": BCHAP_12 should be NA from 2018-09-30 (not reported)")
+  )
+}
+
+# Chapters 9 and 15 and the "other chapters" totals are reported only from the
+#  2018-09-30 table format on (monthly: from 2018-07-31). They must be present
+#  in the "all chapters" files, NA before that, and add up after it.
+other_cols <- c("CHAP_9", "CHAP_15", "TOTAL_OTHER", "TOTAL_BCHAP_OTHER")
+for (d in list(list(nat_qtr_all, "national_quarterly_all", "2018-09-30"),
+               list(nat_month, "national_monthly", "2018-07-31"),
+               list(dist_all, "district_quarterly_all", "2018-09-30"),
+               list(dist_month, "district_monthly", "2018-07-31"))) {
+  if (!has_columns(d[[1]], other_cols, d[[2]])) next
+  check_none(
+    d[[1]] |>
+      filter(DATE < d[[3]],
+             if_any(all_of(other_cols), ~ !is.na(.x))) |>
+      distinct(DATE),
+    paste0(d[[2]], ": chapter 9/15/other columns should be NA before ", d[[3]])
+  )
+  check_none(
+    d[[1]] |>
+      filter(DATE >= d[[3]],
+             TOTAL_OTHER != CHAP_9 + CHAP_12 + CHAP_15 |
+               TOTAL_FILINGS != CHAP_7 + CHAP_11 + CHAP_13 + TOTAL_OTHER |
+               TOTAL_BUSINESS_FILINGS !=
+                 BCHAP_7 + BCHAP_11 + BCHAP_13 + TOTAL_BCHAP_OTHER) |>
+      select(any_of(c("DATE", "DISTRICT")), TOTAL_FILINGS, TOTAL_OTHER,
+             CHAP_9, CHAP_12, CHAP_15),
+    paste0(d[[2]], ": chapter 9/12/15 do not add up to TOTAL_OTHER and totals")
   )
 }
 

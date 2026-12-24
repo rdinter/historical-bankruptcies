@@ -239,7 +239,9 @@ f2_one <- read_csv("0-data/uscourts/district_ns.csv") |>
   right_join(f2_one) |> 
   mutate(QTR_ENDED = quarter(DATE, with_year = T),
          YEAR = year(DATE),
-         FISCAL_YEAR = year(floor_date(DATE + 1, unit = "year")),
+         # Federal fiscal year runs October 1 to September 30, so October,
+         #  November and December belong to the next fiscal year
+         FISCAL_YEAR = year(DATE %m+% months(3)),
          ST_ABRV = state.abb[match(STATE,toupper(state.name))],
          ST_ABRV = ifelse(STATE == "DISTRICT OF COLUMBIA", "DC", ST_ABRV)) |> 
   arrange(DATE)
