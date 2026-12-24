@@ -3,9 +3,10 @@
 
 # ---- start --------------------------------------------------------------
 
-library(httr)
 library(rvest)
 library(tidyverse)
+
+source("R/download.R")
 
 folder_create <- function(x, y = "") {
   temp <- paste0(y, x)
@@ -15,7 +16,7 @@ folder_create <- function(x, y = "") {
 
 # ---- f2 -----------------------------------------------------------------
 
-# http://www.uscourts.gov/data-table-numbers/f-2
+# https://www.uscourts.gov/data-table-numbers/f-2
 
 # f2 tables are at the district level and produced every quarter from
 #  March 2001 onward. Each observations is for the 12-month period prior, so
@@ -27,7 +28,7 @@ data_source  <- folder_create("/raw", local_dir)
 
 # adjusted to:
 # https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-2
-# base_url <- "http://www.uscourts.gov/statistics/table/f-2/bankruptcy-filings/"
+# base_url <- "https://www.uscourts.gov/statistics/table/f-2/bankruptcy-filings/"
 
 # Starts in 2001, goes up until current year
 years <- as.character(2001:format(Sys.Date(), "%Y"))
@@ -39,17 +40,15 @@ urls  <- paste0(urls$Var1, urls$Var2)
 files <- map(urls, function(x) {
   glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
                     "bankruptcy-filings/f-2")
-  temp   <- GET(glued)
+  temp   <- fetch_page(glued)
   
-  # In case the file doesn't exist:
-  if (temp$status_code > 400) return()
+  # The table has not been published for this date
+  if (is.null(temp)) return()
   
   files <- temp |> 
-    read_html() |> 
     html_nodes(".button--download") |> 
     html_attr("href")
   file_type <- temp |> 
-    read_html() |> 
     html_nodes(".download-button__meta") |> 
     html_text()
   file_type <- gsub( ",.*$", "", file_type) # take characters before ,
@@ -59,11 +58,7 @@ files <- map(urls, function(x) {
   
   map2(files, file_name, function(files, file_name){
     if (!file.exists(file_name)) {
-      # Pause a second or three before downloading
-      Sys.sleep(runif(1, 1, 3))
-      
-      download.file(paste0("http://www.uscourts.gov", files), file_name,
-                    mode = "wb")
+      download_file(xml2::url_absolute(files, glued), file_name)
     }
   })
   
@@ -91,7 +86,7 @@ data_source  <- folder_create("/raw", local_dir)
 
 # adjusted to:
 # https://www.uscourts.gov/data-news/data-tables/2024/09/30/judicial-business/f-2
-# base_url <- "http://www.uscourts.gov/statistics/table/f-2/judicial-business/"
+# base_url <- "https://www.uscourts.gov/statistics/table/f-2/judicial-business/"
 
 # Something kind of new?
 # https://www.uscourts.gov/data-news/data-tables/2024/12/31/statistical-tables-federal-judiciary/f-2
@@ -100,23 +95,21 @@ data_source  <- folder_create("/raw", local_dir)
 # Starts in 1997 goes to 2000 .... then the next grouping.
 urls <- paste0(1997:format(Sys.Date(), "%Y"), "/09/30")
 
-# http://www.uscourts.gov/statistics/table/f-2/judicial-business/1997/09/30
+# https://www.uscourts.gov/statistics/table/f-2/judicial-business/1997/09/30
 
 files <- map(urls, function(x) {
   glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
                     "judicial-business/f-2")
-  temp   <- GET(glued)
+  temp   <- fetch_page(glued)
   
   
-  # In case the file doesn't exist:
-  if (temp$status_code > 400) return()
+  # The table has not been published for this date
+  if (is.null(temp)) return()
   
   files <- temp |> 
-    read_html() |> 
     html_nodes(".button--download") |> 
     html_attr("href")
   file_type <- temp |> 
-    read_html() |> 
     html_nodes(".download-button__meta") |> 
     html_text()
   file_type <- gsub( ",.*$", "", file_type) # take characters before ,
@@ -127,11 +120,7 @@ files <- map(urls, function(x) {
   
   map2(files, file_name, function(files, file_name){
     if (!file.exists(file_name)) {
-      # Pause a second or three before downloading
-      Sys.sleep(runif(1, 1, 3))
-      
-      download.file(paste0("http://www.uscourts.gov", files), file_name,
-                    mode = "wb")
+      download_file(xml2::url_absolute(files, glued), file_name)
     }
   })
   
@@ -156,7 +145,7 @@ data_source  <- folder_create("/raw", local_dir)
 
 # adjusted to:
 # https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-2-one-month
-# base_url <- paste0("http://www.uscourts.gov/statistics/table/",
+# base_url <- paste0("https://www.uscourts.gov/statistics/table/",
 #                    "f-2-one-month/bankruptcy-filings/")
 
 # Starts in 2013, goes up until current year as of right now.
@@ -169,18 +158,16 @@ urls  <- paste0(urls$Var1, urls$Var2)
 files <- map(urls, function(x) {
   glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
                     "bankruptcy-filings/f-2-one-month")
-  temp   <- GET(glued)
+  temp   <- fetch_page(glued)
   
   
-  # In case the file doesn't exist:
-  if (temp$status_code > 400) return()
+  # The table has not been published for this date
+  if (is.null(temp)) return()
   
   files <- temp |> 
-    read_html() |> 
     html_nodes(".button--download") |> 
     html_attr("href")
   file_type <- temp |> 
-    read_html() |> 
     html_nodes(".download-button__meta") |> 
     html_text()
   file_type <- gsub( ",.*$", "", file_type) # take characters before ,
@@ -190,11 +177,7 @@ files <- map(urls, function(x) {
   
   map2(files, file_name, function(files, file_name){
     if (!file.exists(file_name)) {
-      # Pause a second or three before downloading
-      Sys.sleep(runif(1, 1, 3))
-      
-      download.file(paste0("http://www.uscourts.gov", files), file_name,
-                    mode = "wb")
+      download_file(xml2::url_absolute(files, glued), file_name)
     }
   })
   
@@ -216,7 +199,7 @@ data_source  <- folder_create("/raw", local_dir)
 
 # adjusted to:
 # https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-2-three-months
-# base_url <- paste0("http://www.uscourts.gov/statistics/table/",
+# base_url <- paste0("https://www.uscourts.gov/statistics/table/",
 #                    "f-2-three-months/bankruptcy-filings/")
 
 # Starts in 2001, goes up until current year
@@ -226,25 +209,21 @@ qtr   <- c("/03/31", "/06/30", "/09/30", "/12/31")
 urls  <- expand.grid(years, qtr)
 urls  <- paste0(urls$Var1, urls$Var2)
 
-# http://www.uscourts.gov/statistics/table/f-2-three-months/
+# https://www.uscourts.gov/statistics/table/f-2-three-months/
 #  bankruptcy-filings/2016/09/30
 
 files <- map(urls, function(x) {
   glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
                     "bankruptcy-filings/f-2-three-months")
-  temp   <- GET(glued)
+  temp   <- fetch_page(glued)
   
-  Sys.sleep(runif(1, 1, 3))
-  
-  # In case the file doesn't exist:
-  if (temp$status_code > 400) return()
+  # The table has not been published for this date
+  if (is.null(temp)) return()
   
   files <- temp |> 
-    read_html() |> 
     html_nodes(".button--download") |> 
     html_attr("href")
   file_type <- temp |> 
-    read_html() |> 
     html_nodes(".download-button__meta") |> 
     html_text()
   file_type <- gsub( ",.*$", "", file_type) # take characters before ,
@@ -254,11 +233,7 @@ files <- map(urls, function(x) {
   
   map2(files, file_name, function(files, file_name){
     if (!file.exists(file_name)) {
-      # Pause a second or three before downloading
-      Sys.sleep(runif(1, 1, 3))
-      
-      download.file(paste0("http://www.uscourts.gov", files), file_name,
-                    mode = "wb")
+      download_file(xml2::url_absolute(files, glued), file_name)
     }
   })
   
@@ -276,7 +251,7 @@ file_xls <- files[grepl(".xls", files$file_name), ]
 
 # US Courts has county level observations for filings beginning in March 2013
 #  there's a bit of conflict around what the FIPS mean
-#  http://www.uscourts.gov/data-table-numbers/f-5a
+#  https://www.uscourts.gov/data-table-numbers/f-5a
 
 # Create a directory for the data
 local_dir    <- folder_create("0-data/uscourts/f5a")
@@ -284,7 +259,7 @@ data_source  <- folder_create("/raw", local_dir)
 
 # adjusted to:
 # https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-5a
-# base_url <- paste0("http://www.uscourts.gov/statistics/table/",
+# base_url <- paste0("https://www.uscourts.gov/statistics/table/",
 #                    "f-5a/bankruptcy-filings/")
 
 # Starts in 2013, goes up until current year
@@ -294,23 +269,21 @@ qtr   <- c("/03/31", "/06/30", "/09/30", "/12/31")
 urls  <- expand.grid(years, qtr)
 urls  <- paste0(urls$Var1, urls$Var2)
 
-# http://www.uscourts.gov/statistics/table/f-2-three-months/
+# https://www.uscourts.gov/statistics/table/f-2-three-months/
 #  bankruptcy-filings/2016/09/30
 
 files <- map(urls, function(x) {
   glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
                     "bankruptcy-filings/f-5a")
-  temp   <- GET(glued)
+  temp   <- fetch_page(glued)
   
-  # In case the file doesn't exist:
-  if (temp$status_code > 400) return()
+  # The table has not been published for this date
+  if (is.null(temp)) return()
   
   files <- temp |> 
-    read_html() |> 
     html_nodes(".button--download") |> 
     html_attr("href")
   file_type <- temp |> 
-    read_html() |> 
     html_nodes(".download-button__meta") |> 
     html_text()
   file_type <- gsub( ",.*$", "", file_type) # take characters before ,
@@ -320,11 +293,7 @@ files <- map(urls, function(x) {
   
   map2(files, file_name, function(files, file_name){
     if (!file.exists(file_name)) {
-      # Pause a second or three before downloading
-      Sys.sleep(runif(1, 1, 3))
-      
-      download.file(paste0("http://www.uscourts.gov", files), file_name,
-                    mode = "wb")
+      download_file(xml2::url_absolute(files, glued), file_name)
     }
   })
   
