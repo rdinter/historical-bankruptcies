@@ -22,6 +22,23 @@ sum_na <- function(x) if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
 # Government fiscal years run October 1 to September 30
 fiscal_year <- function(date) year(date %m+% months(3))
 
+# Filing counts in the "all chapters" outputs. U.S. Courts reports chapters 9
+#  and 15, and the "other chapters" totals (9 + 12 + 15), only from the
+#  2018-09-30 table format on; before that they are NA. They go at the end so
+#  the older columns keep their positions.
+filing_cols <- c("TOTAL_FILINGS", "CHAP_7", "CHAP_11", "CHAP_12", "CHAP_13",
+                 "TOTAL_BUSINESS_FILINGS", "BCHAP_7", "BCHAP_11", "BCHAP_12",
+                 "BCHAP_13", "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7",
+                 "NBCHAP_11", "NBCHAP_13",
+                 "CHAP_9", "CHAP_15", "TOTAL_OTHER", "TOTAL_BCHAP_OTHER")
+
+sum_filings <- function(data, ...) {
+  data |>
+    filter(!is.na(TOTAL_FILINGS)) |>
+    group_by(...) |>
+    summarise(across(all_of(filing_cols), sum_na), .groups = "drop")
+}
+
 # ---- national -----------------------------------------------------------
 
 raw_quarterly <- read_rds("0-data/uscourts/f2_three/f2_three.rds")
@@ -82,10 +99,7 @@ national_qtr |>
   write_csv(paste0(local_dir, "/national_quarterly.csv"))
 
 banks |>
-  filter(!is.na(TOTAL_FILINGS)) |>
-  select(STATE:NBCHAP_13, YEAR:ST_ABRV) |>
-  group_by(DATE) |>
-  summarise_at(vars(TOTAL_FILINGS:NBCHAP_13), sum_na) |>
+  sum_filings(DATE) |>
   write_csv(paste0(local_dir, "/national_quarterly_all.csv"))
 
 
@@ -105,10 +119,7 @@ banks |>
   write_csv(paste0(local_dir, "/district_quarterly_imputed.csv"))
 
 banks |>
-  filter(!is.na(TOTAL_FILINGS)) |>
-  select(STATE:NBCHAP_13, YEAR:ST_ABRV) |>
-  group_by(DATE, DISTRICT, STATE, CIRCUIT) |>
-  summarise_at(vars(TOTAL_FILINGS:NBCHAP_13), sum_na) |>
+  sum_filings(DATE, DISTRICT, STATE, CIRCUIT) |>
   write_csv(paste0(local_dir, "/district_quarterly_all.csv"))
 
 # ---- monthly ------------------------------------------------------------
@@ -116,18 +127,12 @@ banks |>
 monthly <- read_rds("0-data/uscourts/f2_one/f2_one.rds")
 
 monthly |>
-  filter(!is.na(TOTAL_FILINGS)) |>
-  select(STATE:NBCHAP_13, DATE, YEAR:ST_ABRV) |>
-  group_by(DATE) |>
-  summarise_at(vars(TOTAL_FILINGS:NBCHAP_13), sum_na) |>
+  sum_filings(DATE) |>
   write_csv(paste0(local_dir, "/national_monthly.csv"))
 
 
 monthly |>
-  filter(!is.na(TOTAL_FILINGS)) |>
-  select(STATE:NBCHAP_13, DATE, YEAR:ST_ABRV) |>
-  group_by(DATE, DISTRICT, STATE, CIRCUIT) |>
-  summarise_at(vars(TOTAL_FILINGS:NBCHAP_13), sum_na) |>
+  sum_filings(DATE, DISTRICT, STATE, CIRCUIT) |>
   write_csv(paste0(local_dir, "/district_monthly.csv"))
 
 
