@@ -1,0 +1,166 @@
+# Looks for a new quarter of U.S. Courts data every week. When all three tables
+#  are published, it rebuilds the data, validates them and opens a pull request.
+#  If anything fails, it opens an issue instead and commits nothing.
+#
+# By hand: Actions > Update data > Run workflow.
+#
+# On a pull request that changes the update itself, it rebuilds the current data
+#  from fresh downloads and checks that they equal the committed files.
+#
+# If a branch named data/<date> exists, that quarter is skipped. To have the
+#  update made again, delete the branch and run the workflow.
+
+name: Update data
+
+on:
+  schedule:
+    - cron: "23 20 * * 2"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "update-uscourts.R"
+      - ".github/workflows/update.yml"
+
+permissions: {}
+
+concurrency:
+  group: update-${{ github.event_name == 'pull_request' && github.ref || 'data' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      new: ${{ steps.branch.outputs.new }}
+      date: ${{ steps.check.outputs.date }}
+    steps:
+      # GitHub switches a schedule off after 60 days without activity in the
+      #  repository; quarters are longer than that
+      - name: Keep the schedule on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
+
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::httr2
+            any::xml2
+
+      - id: check
+        name: Is there a new quarter?
+        run: Rscript update-uscourts.R check
+
+      - id: branch
+        name: Is it already in a pull request?
+        env:
+          NEW: ${{ steps.check.outputs.new }}
+          DATE: ${{ steps.check.outputs.date }}
+        run: |
+          if [ "$NEW" = true ] &&
+             [ -n "$(git ls-remote --heads origin "data/$DATE")" ]; then
+            echo "The branch data/$DATE exists already"
+            NEW=false
+          fi
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
+
+  rebuild:
+    needs: check
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.check.outputs.new == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Tell R about Java
+        run: sudo R CMD javareconf
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::httr2
+            any::lubridate
+            any::readxl
+            any::rvest
+            any::stringi
+            any::stringr
+            any::tabulapdf
+            any::tidyverse
+            any::xlsx
+            any::xml2
+            any::zoo
+
+      - name: Rebuild the current data and compare
+        if: github.event_name == 'pull_request'
+        run: Rscript update-uscourts.R test
+
+      - name: Update the data
+        if: github.event_name != 'pull_request'
+        run: Rscript update-uscourts.R update
+
+      - name: Open a pull request
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATE: ${{ needs.check.outputs.date }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "data/$DATE"
+          git add 0-data
+          git commit -m "Add parsed U.S. Courts data through $DATE"
+          git add 1-tidy/bankruptcy
+          git commit -m "Regenerate tidy files through $DATE"
+          git add README.md CHANGELOG.md 1-tidy/DATA_DICTIONARY.md
+          git commit -m "Update the docs for data through $DATE"
+          git push origin "data/$DATE"
+          gh pr create --base main --head "data/$DATE" \
+            --title "Add U.S. Courts data through $DATE" \
+            --body-file update-summary.md
+
+  report:
+    needs: [check, rebuild]
+    if: ${{ always() && github.event_name != 'pull_request' && contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DATE: ${{ needs.check.outputs.date }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The data update failed"
+          body="The update for the quarter ending ${DATE:-(not known)} stopped with an error, and nothing was merged. The log says why: $RUN"
+          open=$(gh issue list --state open --limit 200 --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
