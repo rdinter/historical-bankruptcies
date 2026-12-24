@@ -20,6 +20,12 @@ file in brackets):
 - `D1CNTY` is 5-digit text and keeps its leading zero (`05147`, not `5147`), so
   1,174 more cases in states 01 to 09 now have county coordinates.
 
+## 2026-12-24: county counts from the FJC text files ([#29](https://github.com/rdinter/historical-bankruptcies/pull/29))
+
+- `county_12months.csv` (18 rows) and `county_annual.csv` (2 rows) change by one
+  filing in a few counties, only on the four dates that use FJC counts:
+  2008-09-30, 2009-03-31, 2009-06-30 and 2009-12-31.
+
 ## 2026-12-24: `debt_limit` and `closed` in the FJC case files ([#19](https://github.com/rdinter/historical-bankruptcies/pull/19))
 
 - `debt_limit` is the chapter 12 debt limit in effect when the case was filed.
