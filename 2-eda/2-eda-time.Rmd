@@ -80,7 +80,8 @@ opts_chunk$set(cache = FALSE, echo = FALSE, warning = FALSE,
 ```{r caseloads}
 cases <- read_csv("../1-tidy/bankruptcy/ch12_bankruptcy.csv")
 
-date_seq <- seq(as.Date("2007-10-01"), as.Date("2019-09-30") - 1,
+# Cases still open have the last date in the data as their closing date
+date_seq <- seq(as.Date("2007-10-01"), max(cases$close, na.rm = TRUE) - 1,
                 by = "1 week")
 caseload2 <- map(date_seq, function(x) {
   summarise(cases, caseload = sum(start < x & close > x),
