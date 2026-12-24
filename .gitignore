@@ -27,3 +27,16 @@ rsconnect/
 .Rproj.user
 historical-bankruptcies.Rproj
 junk
+
+# Website pages and figures made by render-site.R (built by GitHub Actions)
+/FAQ.md
+/FAQ_files/
+/2-eda/2-eda-time.md
+/2-eda/2-eda-time_files/
+/2-eda/2-eda-maps.md
+/2-eda/2-eda-maps_files/
+/2-eda/figures/*
+# Not made by a page that still runs, so kept in git
+!/2-eda/figures/bankruptcy_20*.png
+!/2-eda/figures/ch-12-rates-1.png
+!/2-eda/figures/dot-animation.gif
