@@ -25,15 +25,21 @@ overwrites the ignored `.rds` there regardless of branch.
   parsed CSVs (`f2_one.csv`, `f2_three.csv`, `f5a.csv`) through
   `read_parsed()` in `R/read-parsed.R`, so they run in a fresh worktree
   without any `.rds`. Read parsed data the same way in new code.
+- The FJC tidy step (`1-tidy/1-bankruptcy-fjc.R`) and
+  `1-tidy/1-validate-fjc.R` read the committed
+  `0-data/fjc/IDB/raw_ch12s_new.csv` through `read_fjc_raw()` in `R/fjc.R`.
 - For raw inputs, symlink the main folder's `raw/` directory instead of
   copying it. Parsers only read it; only the download scripts write to it.
+  `0-data/fjc/IDB/raw/` holds a tracked `.gitignore`, so symlink the zip
+  files into it instead of replacing the directory.
 - Before regenerating an ignored `.rds` in the main folder, back it up. Never
   leave the main folder's `.rds` files out of step with `main`.
 
 ## Data changes
 
-- Run `Rscript 1-tidy/1-validate.R` after regenerating data. Do not commit
-  outputs that fail it.
+- Run `Rscript 1-tidy/1-validate.R` after regenerating data, and
+  `Rscript 1-tidy/1-validate-fjc.R` after regenerating the FJC case-level
+  files. Do not commit outputs that fail them.
 - Raw data, tidy outputs and code changes go in separate commits.
 - When a regenerated file changes, check that only the intended values
   changed (same rows, same columns) and say so in the pull request.
