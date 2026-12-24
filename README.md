@@ -77,5 +77,3 @@ remotes::install_github("rdinter/usdarnass")
 - usdarnass - downloading data from NASS Quick Stats
 - zipcodeR - latitude and longitude for ZIP codes in the FJC data (replaces `zipcode`, which left CRAN)
 - zoo - quarters and other time series helpers
-
-`0-data/0-shapefiles.R` and `2-eda/2-eda-maps-fjc.Rmd` also load `maptools`, `rgdal`, `rgeos`, `sp`, `spdplyr` and `albersusa`, but no longer use them. `maptools`, `rgdal`, `rgeos` and `spdplyr` have left CRAN, so those `library()` lines need to be removed before the two files will run.
