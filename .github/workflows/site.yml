@@ -1,0 +1,86 @@
+# Builds the website: renders the R Markdown pages, then runs Jekyll.
+#
+# Runs when data or pages change on main, or by hand (Actions > Site > Run
+#  workflow). On a pull request it only builds, to show that the site still
+#  works; nothing is published.
+#
+# Needs Settings > Pages > Source set to "GitHub Actions".
+
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "0-data/**.csv"
+      - "1-tidy/bankruptcy/**"
+      - "2-eda/**"
+      - "3-presentations/**"
+      - "**.md"
+      - "**.Rmd"
+      - "R/read-parsed.R"
+      - "render-site.R"
+      - "_config.yml"
+      - ".github/workflows/site.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::gganimate
+            any::gifski
+            any::knitr
+            any::lubridate
+            any::rmarkdown
+            any::scales
+            any::sf
+            any::tidyverse
+            any::usmap
+            any::zoo
+
+      - name: Render the R Markdown pages
+        run: Rscript render-site.R
+
+      - name: Build the site with Jekyll
+        uses: actions/jekyll-build-pages@v1
+
+      - uses: actions/upload-pages-artifact@v5
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # Do not stop a deployment halfway; the newest one waiting goes next
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
