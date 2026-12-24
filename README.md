@@ -26,27 +26,51 @@ For most users, the raw data are of the most importance and they are referenced 
 
 ## Packages Needed
 
-A few packages needs to be installed to maintain this repository. Most of these are on CRAN and can be installed with the `install.packages()` command but one requires the devtools to be installed to install a package on GitHub:
+The scripts were last run with R 4.6. To install every package they need that is not already installed, run this from the repository root:
 
-```R
-install.packages(c("devtools", "gdata", "gganimate", "haven", "httr",
-                   "lubridate", "readxl", "rvest", "sf", "stringr", "tabulizer",
-                   "tidyverse", "usmap", "zipcode", "zoo"))
-devtools::install_github("rdinter/usdarnass")
+```sh
+Rscript install-packages.R
 ```
 
-A quick reasoning for each package:
+It only installs what is missing; it does not update or remove anything. To do the same by hand:
 
-- gdata - for some old excel files which cannot be read with up to date packages
-- gganimate, sf, usmap - map animations, state geometry, and map labels
-- haven - to read SAS files for the FJC data
-- httr - web scraping the USCourts.gov
-- lubridate - formatting for time series data
-- readxl - reading newer excel files
-- rvest - web scraping the USCourts.gov
-- stringr - useful for string parsing
-- tabulizer - useful for parsing the PDF tables
-- tidyverse - useful for data munging
-- usdarnass - downloading data from QuickStats
-- zipcode - determining latitude and longitudes for locations in the FJC data
-- zoo - useful for time series data
+```R
+install.packages(c("data.table", "gdata", "gganimate", "gifski", "haven",
+                   "httr", "httr2", "knitr", "lubridate", "maps", "readxl",
+                   "remotes", "rmarkdown", "rvest", "scales", "sf", "stringi",
+                   "stringr", "tabulapdf", "tidyverse", "usmap", "xlsx",
+                   "xml2", "zipcodeR", "zoo"))
+remotes::install_github("rdinter/usdarnass")
+```
+
+`usdarnass` is installed from GitHub because CRAN has an older version (0.1.0).
+
+### System requirements
+
+- **Java** for `tabulapdf` and `xlsx`, which use it through `rJava`. Install a JDK, tell R about it, then install `rJava`:
+    - Ubuntu: `sudo apt install default-jdk` then `sudo R CMD javareconf` (or install the prebuilt `sudo apt install r-cran-rjava`).
+    - macOS: `brew install openjdk`, follow Homebrew's note to link it, then `sudo R CMD javareconf`.
+    - Check with `R -e 'library(rJava); .jinit()'`.
+- **GDAL, GEOS and PROJ** for `sf`. Ubuntu: `sudo apt install libgdal-dev libgeos-dev libproj-dev libudunits2-dev`. macOS: the CRAN binary of `sf` includes them.
+- **Perl** for `gdata::read.xls`, a fallback for a few old Excel files. It is preinstalled on Ubuntu and macOS.
+
+### What each package is for
+
+- data.table - fast reading of the large FJC files
+- gdata, xlsx - fallback readers for old Excel files that `readxl` cannot read
+- gganimate, gifski, maps, sf, usmap - maps and map animations in [2-eda](2-eda)
+- haven - reading SAS files for the FJC data
+- httr2, rvest, xml2 - downloading from USCourts.gov and the FJC (`httr` is still loaded by `0-data/0-ers.R`)
+- knitr, rmarkdown - rendering the FAQ and the 2-eda reports
+- lubridate - dates
+- readxl - reading Excel files
+- remotes - installing `usdarnass` from GitHub
+- scales - axis labels in plots
+- stringi, stringr - string parsing
+- tabulapdf - reading tables from the PDF reports (replaces `tabulizer`, which left CRAN)
+- tidyverse - data munging
+- usdarnass - downloading data from NASS Quick Stats
+- zipcodeR - latitude and longitude for ZIP codes in the FJC data (replaces `zipcode`, which left CRAN)
+- zoo - quarters and other time series helpers
+
+`0-data/0-shapefiles.R` and `2-eda/2-eda-maps-fjc.Rmd` also load `maptools`, `rgdal`, `rgeos`, `sp`, `spdplyr` and `albersusa`, but no longer use them. `maptools`, `rgdal`, `rgeos` and `spdplyr` have left CRAN, so those `library()` lines need to be removed before the two files will run.
