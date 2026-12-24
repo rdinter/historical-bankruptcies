@@ -22,6 +22,8 @@ vignettes/*.pdf
 # Temporary files created by R markdown
 *.utf8.md
 *.knit.md
+# Made by update-uscourts.R
+/update-summary.md
 # Shiny token, see https://shiny.rstudio.com/articles/shinyapps.html
 rsconnect/
 .Rproj.user
@@ -40,6 +42,3 @@ junk
 !/2-eda/figures/bankruptcy_20*.png
 !/2-eda/figures/ch-12-rates-1.png
 !/2-eda/figures/dot-animation.gif
-
-# Made by update-uscourts.R
-/update-summary.md
