@@ -124,6 +124,12 @@ check_none(
   "raw monthly: months missing between the first and last month"
 )
 
+# 2007-2012 come from pacer_monthly.zip, later months from U.S. Courts files
+check_none(
+  tibble(FIRST = min(monthly$DATE)) |> filter(FIRST != "2007-01-31"),
+  "raw monthly: does not start at 2007-01-31 (were the PACER files read?)"
+)
+
 # Every period should have (close to) every district: currently 93 or 94
 check_none(
   quarterly |> filter(!is.na(impute)) |> count(DATE) |> filter(n < 90),
@@ -231,6 +237,10 @@ check_none(missing_periods(nat_qtr_all$DATE, "quarter"),
            "national_quarterly_all: missing quarters")
 check_none(missing_periods(nat_month$DATE, "month"),
            "national_monthly: missing months")
+
+check_none(tibble(FIRST = c(min(nat_month$DATE), min(dist_month$DATE))) |>
+             filter(FIRST != min(monthly$DATE)),
+           "monthly tidy files do not start with the raw monthly data")
 
 # National chapter 12 has never been below ~50 a quarter or ~5 a month
 check_none(nat_qtr |> filter(is.na(CHAP_12) | CHAP_12 <= 0),
@@ -370,6 +380,44 @@ check_none(
     select(YEAR, CHAP_12, CHAP_12_Q),
   "national_annual: calendar-year chapter 12 != sum of national_quarterly"
 )
+
+# ---- tidy: county --------------------------------------------------------
+
+# 12-month totals by county: county_annual has every calendar year,
+#  county_12months also the other quarter ends (from 2008-09-30)
+for (f in c("county_annual.csv", "county_12months.csv")) {
+  county <- read_tidy(f) |> filter(!is.na(TOTAL_FILINGS))
+  years  <- tibble(DATE = seq(as.Date("1991-01-01"), max(county$DATE) + 1,
+                              by = "year") - 1)
+
+  check_none(county |> count(DATE, FIPS) |> filter(n > 1),
+             paste0(f, ": duplicate county-date rows"))
+  check_none(years |> filter(!DATE %in% county$DATE),
+             paste0(f, ": calendar years missing since 1990"))
+  check_none(
+    county |>
+      filter(TOTAL_FILINGS !=
+               TOTAL_BUSINESS_FILINGS + TOTAL_NON_BUSINESS_FILINGS,
+             DATE >= "2004-12-31") |>
+      select(DATE, FIPS, starts_with("TOTAL")),
+    paste0(f, ": business + non-business != total (from 2004)")
+  )
+  # The county and quarterly tables are published separately and revised at
+  #  different times, so they agree closely but not exactly
+  check_none(
+    county |>
+      group_by(DATE) |>
+      summarise(COUNTIES = sum(TOTAL_FILINGS)) |>
+      inner_join(
+        nat_qtr_all |>
+          arrange(DATE) |>
+          mutate(QUARTERS = zoo::rollapplyr(TOTAL_FILINGS, 4, sum, fill = NA)) |>
+          select(DATE, QUARTERS),
+        by = "DATE") |>
+      filter(abs(COUNTIES / QUARTERS - 1) > 0.01),
+    paste0(f, ": counties differ by more than 1% from four national quarters")
+  )
+}
 
 # ---- warnings: things to look at, not necessarily wrong ------------------
 
