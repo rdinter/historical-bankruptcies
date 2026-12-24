@@ -4,6 +4,19 @@ Data corrections and changes to the published files in
 [1-tidy/bankruptcy/](1-tidy/bankruptcy/), newest first. Column meanings are in
 the [data dictionary](1-tidy/DATA_DICTIONARY.md).
 
+## 2026-12-24: older monthly and county data from PACER ([#26](https://github.com/rdinter/historical-bankruptcies/pull/26))
+
+- `national_monthly.csv` and `district_monthly.csv` start at 2007-01-31
+  instead of 2013-01-31. Existing rows are unchanged.
+- `county_annual.csv` and `county_12months.csv` gain 2004-12-31, 2005-12-31,
+  2006-12-31 and 2007-12-31.
+- **County values changed for 14 dates:** 2008-12-31, 2009-09-30 and every
+  quarter end from 2010-03-31 to 2012-12-31. Published F-5A tables replace
+  counts made from FJC case data. National sums fall by 0.05% to 0.16%, and
+  chapter 12 by 1 to 8 cases per date.
+- Both county files gain FIPS 2190 (Outer Ketchikan, Alaska), which has a
+  value only for 2004-12-31.
+
 ## 2026-12-23: tidy step reads the committed CSVs ([#15](https://github.com/rdinter/historical-bankruptcies/pull/15))
 
 - The U.S. Courts tidy step and validation now read the committed parsed

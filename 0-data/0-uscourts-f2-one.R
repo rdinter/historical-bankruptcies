@@ -90,35 +90,47 @@ xls_f2 <- map(f2_files, function(x){
 
 # ---- pacer --------------------------------------------------------------
 
-# Files in raw/pacer, if any, are named like xx_YYYY-MM-DD.xls (no such files
-#  at present).
-f2_files <- dir(paste0(data_source, "/pacer"), full.names = T,
-                pattern = ".xls")
+# January 2007 to December 2012, before the quarterly files above start. These
+#  are the same F-2 tables, one month per file, downloaded from PACER. They
+#  cannot be downloaded again from U.S. Courts, so the zip file is in git.
+pacer_dir <- file.path(tempdir(), "pacer_monthly")
+unzip(paste0(local_dir, "/pacer_monthly.zip"), exdir = pacer_dir,
+      junkpaths = TRUE)
+pacer_files <- dir(pacer_dir, full.names = T, pattern = "\\.xls$")
 
-pacer_f2 <- map(f2_files, function(x){
-  # Error currently: Error in read_fun(path = path, sheet_i = sheet, limits =
-  # limits, shim = shim,  : basic_string::_M_construct null not valid
-  temp <- read_excel(x, col_names = F)
-  # Alternative
-  # temp <- gdata::read.xls(x)
+pacer_f2 <- map(pacer_files, function(x){
+  # Files are named f2-YYYY-MM-DD.xls. The day is ignored: the leap-year
+  #  Februaries are named 02-28. The title must name the same month.
+  parts <- str_match(basename(x), "^f2-(\\d{4})-(\\d{2})-\\d{2}\\.xls$")
+  if (is.na(parts[1])) {
+    parse_fail(x, NULL, "unexpected file name, expected f2-YYYY-MM-DD.xls")
+  }
+  pacer_date <- ceiling_date(ymd(paste(parts[2], parts[3], "01")), "month") - 1
   
-  pacer_date <- file_date(x, ".{2}", sep = "[-_]")
-  
+  temp <- read_excel(x, col_names = F, col_types = "text",
+                     .name_repair = "unique_quiet")
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
   temp <- fit_columns(temp, f2_names, x)
+  check_period(temp, x, NULL, pacer_date)
   
   results <- district_rows(temp, f2_names, x, NULL, pacer_date)
   
   results$DATE <- pacer_date
-  
-  results$month <- month(results$DATE)
+  results$month <- month(pacer_date)
   
   return(results)
 })
 
+pacer_months <- seq(as.Date("2007-02-01"), as.Date("2013-01-01"),
+                    by = "month") - 1
+if (!setequal(map_vec(pacer_f2, ~ .x$DATE[1]), pacer_months)) {
+  stop("pacer_monthly.zip does not hold every month of 2007 to 2012")
+}
+
 # ---- clean-up -----------------------------------------------------------
 
-f2_one <- bind_rows(pacer_f2, xls_f2)
+# (xls_f2 first, so that the columns keep its order; sorted by date below)
+f2_one <- bind_rows(xls_f2, pacer_f2)
 
 # Next, need to remove the Circuits and Total. Then turn values to numeric.
 #  There's a problem with commas when coerced to numeric, remove commas

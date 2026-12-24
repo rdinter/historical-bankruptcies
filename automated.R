@@ -28,3 +28,5 @@ source("1-tidy/1-bankruptcy-fjc.R")
 # Consistency checks on the raw and tidy U.S. Courts data. Stops with an error
 #  if anything fails: do not commit new data until this passes.
 source("1-tidy/1-validate.R")
+# Checks on the FJC case-level chapter 12 files (debt_limit, closed)
+source("1-tidy/1-validate-fjc.R")
