@@ -260,6 +260,7 @@ Sources (all via `0-data/uscourts/f5a/f5a.csv`, built by
 |---|---|
 | 1990-12-31 to 2003-12-31, except 1998 | County data shared by Ernie Goss (calendar years; see [0-data/uscourts/README.md](../0-data/uscourts/README.md)). |
 | 1998-12-31; 2004-12-31 to 2008-12-31 (calendar years); 2009-09-30; 2010-03-31 to 2012-12-31 (every quarter) | U.S. Courts F-5A tables from PACER (`0-data/uscourts/f5a/pacer_counties.zip`). The 1998 table matches the Goss data exactly. |
+| 2015-03-31, 2015-06-30, 2015-09-30 | FJC case counts, made the same way as in the next row, because the published F-5A tables are wrong (see below). |
 | 2008-09-30, 2009-03-31, 2009-06-30, 2009-12-31 | Rolling 12-month sums of FJC IDB case counts by debtor county (`0-data/fjc/IDB/f5a_quarterly.csv`), because there is no F-5A table for these dates. |
 | 2013-03-31 onward | U.S. Courts F-5A tables from the website, one per quarter (54 tables, 2013-03-31 to 2026-06-30). |
 
@@ -273,21 +274,21 @@ summed over all counties:
 - The four FJC-based dates: 0.2% to 0.3% high for total filings and up to 0.6%
   high for chapter 12.
 - Where both FJC counts and an F-5A table exist, their totals are within 0.3%
-  of each other. From 2013 on, apart from the three dates below, 97% or more
+  of each other. From 2013 on, apart from three dates in 2015 (below), 97% or more
   of counties agree to within 5% or one filing on each date.
 
 In the 2008-12-31 table the county rows add up to 14 filings less than its own
 total (12 in Minnesota, 2 in North Carolina Middle).
 
-**Known problem in the source: 2015-03-31, 2015-06-30 and 2015-09-30.** On
-these three dates the published F-5A tables credit about 5%, 5% and 2% of all
-filings to the wrong counties. For example, Stanislaus County, CA (6099) goes
-1,514, 3,665, 3,138, 1,706, 1,121 over the five quarters from 2014-12-31 to
-2015-12-31. FJC case counts go 1,514, 1,379, 1,242, 1,136, 1,121. Cook County,
-IL (17031) is about 2,700 too low on 2015-03-31. The U.S. Courts Excel and PDF
-files both have these numbers, so this is not a parsing error, and the files
-here keep the values as published. National totals are not affected. Only
-`county_12months.csv` has these dates; `county_annual.csv` is not affected.
+**Published tables not used: 2015-03-31, 2015-06-30 and 2015-09-30.** On these
+three dates the published F-5A tables credit about 5%, 5% and 2% of all filings
+to the wrong counties, so `county_12months.csv` has FJC case counts instead.
+For example, the published totals for Stanislaus County, CA (6099) go 1,514,
+3,665, 3,138, 1,706, 1,121 over the five quarters from 2014-12-31 to
+2015-12-31. FJC case counts go 1,514, 1,379, 1,242, 1,136, 1,121. The U.S.
+Courts Excel and PDF files have the same numbers, so this is not a parsing
+error. National totals change by 0.1% or less. `county_annual.csv` does not
+have these dates.
 
 ### `county_annual.csv`
 
