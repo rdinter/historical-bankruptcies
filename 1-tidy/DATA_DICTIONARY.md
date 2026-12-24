@@ -273,23 +273,21 @@ summed over all counties:
 - The four FJC-based dates: 0.2% to 0.3% high for total filings and up to 0.6%
   high for chapter 12.
 - Where both FJC counts and an F-5A table exist, their totals are within 0.3%
-  of each other. From 2013 on, apart from the three dates below, about 99% of
-  counties agree to within 5% or one filing on each date.
+  of each other. From 2013 on, apart from the three dates below, 97% or more
+  of counties agree to within 5% or one filing on each date.
 
 In the 2008-12-31 table the county rows add up to 14 filings less than its own
 total (12 in Minnesota, 2 in North Carolina Middle).
 
-**Known problem in the source: 2014-12-31, 2015-03-31 and 2015-06-30.** On
-these three dates the published F-5A tables credit about 2% to 3% of all
+**Known problem in the source: 2015-03-31, 2015-06-30 and 2015-09-30.** On
+these three dates the published F-5A tables credit about 5%, 5% and 2% of all
 filings to the wrong counties. For example, Stanislaus County, CA (6099) goes
 1,514, 3,665, 3,138, 1,706, 1,121 over the five quarters from 2014-12-31 to
-2015-12-31, which is impossible for rolling 12-month totals: the filings
-behind the jump would still be in the window at 2015-12-31. FJC case counts
-show 1,949 at 2015-03-31. Cook County, IL (17031) is about 1,850 too low on
-the same date. The U.S. Courts Excel and PDF files both have these numbers, so
-this is not a parsing error, and the files here keep the values as published.
-National totals are not affected. `county_annual.csv` is affected for 2014
-only; `county_12months.csv` for all three dates.
+2015-12-31. FJC case counts go 1,514, 1,379, 1,242, 1,136, 1,121. Cook County,
+IL (17031) is about 2,700 too low on 2015-03-31. The U.S. Courts Excel and PDF
+files both have these numbers, so this is not a parsing error, and the files
+here keep the values as published. National totals are not affected. Only
+`county_12months.csv` has these dates; `county_annual.csv` is not affected.
 
 ### `county_annual.csv`
 
