@@ -3,7 +3,7 @@
 This file describes every CSV in [bankruptcy/](bankruptcy/): what one row is,
 the period it covers, and what each column means. Coverage dates were computed
 from the files as of the latest data update (U.S. Courts data through
-2026-06-30; FJC case data through fiscal year 2023). See
+2026-06-30; FJC case data through fiscal year 2026). See
 [CHANGELOG.md](../CHANGELOG.md) for corrections to these files.
 
 ## Conventions used in all files
@@ -311,10 +311,10 @@ report or at closing (`org_chap`, `crnt_chap` or `cl_chap` is 12), from the
 Federal Judicial Center
 [Integrated Database (IDB)](https://www.fjc.gov/research/idb/bankruptcy-cases-filed-terminated-and-pending-fy-2008-present).
 Each case appears once, from its latest snapshot. `ch12_bankruptcy.csv` has
-8,991 cases with `start` from 1979-08-15 to 2023-09-28;
+9,730 cases with `start` from 1979-08-15 to 2026-09-29;
 `ch12_bankruptcy_f2008.csv` is the subset with `start` after 2007-09-30
-(fiscal 2008 onward), 7,472 cases from 2007-10-01 to 2023-09-28. The FJC data
-run through fiscal year 2023 (ending 2023-09-30); they are updated separately
+(fiscal 2008 onward), 8,237 cases from 2007-10-01 to 2026-09-29. The FJC data
+run through fiscal year 2026 (ending 2026-09-30); they are updated separately
 from the U.S. Courts files.
 
 Most columns are FJC IDB variables and keep their FJC name and codes. Code
@@ -330,27 +330,27 @@ the data but the codebook does not define them for that period.
 
 | Column | Meaning |
 |---|---|
-| `D1CNTY` | County of residence of the first-listed debtor, as a 5-digit FIPS code (2 state + 3 county digits; codebook). `88888` = outside home state, `99999` = outside the U.S. (13 cases). **In these files it is stored as a number, so leading zeros are dropped**: 1,174 cases have 4 digits (states 01 to 09). Pad to 5 digits before joining. A later PR (#23, pending) keeps the zeros. |
+| `D1CNTY` | County of residence of the first-listed debtor, as a 5-digit FIPS code (2 state + 3 county digits; codebook). `88888` = outside home state, `99999` = outside the U.S. (14 cases together). **Text with leading zeros**: 1,319 cases start with `0` (states 01 to 09), for example `01089`. Read it as text; as a number the zero is lost. The county files store `FIPS` as a number without the zero, so convert one of them before joining. |
 | `INTPTLAT`, `INTPTLONG` | Latitude and longitude of the centre of `D1CNTY` (2015 Census Gazetteer). `NA` when the county did not match. |
 | `CASEKEY` | FJC case identifier (with the `BK` prefix removed). Text with leading zeros; read it as text. |
 | `start_year` | Calendar year of `start`. |
-| `FILEFY` | FJC fiscal year of filing. It can differ from the fiscal year of `start` (277 cases) because `start` uses the original filing date for reopened or transferred cases. |
+| `FILEFY` | FJC fiscal year of filing. It can differ from the fiscal year of `start` (310 cases) because `start` uses the original filing date for reopened or transferred cases. |
 | `D1ZIP` | ZIP code of the first debtor as given by FJC, mostly 9 digits (ZIP+4, often ending `0000`). Text with leading zeros. |
 | `DISTRICT_NS` | Court district abbreviation (for example `DE`, `FLN`). |
-| `NOB` | Nature of business, for business bankruptcies only (codebook). From 2006-10-17: `s` stockbroker, `c` commodity broker, `b` clearing bank, `x` railroad, `r` single asset real estate, `h` health care business, `n` non-profit organization, `o` other, blank (`NA`) consumer debt; a trailing `t` marked tax-exempt before January 2011. April 1991 to 2006-10-16: `1` farming, `2` professional, `3` retail/wholesale, `4` transportation, `5` manufacturing/mining, `6` construction, `7` real estate, `8` other business, `9` stockbroker or commodity broker, `0` railroad/non-business/no category, `Z` out of range, blank missing (before April 1991 the same without `9`, plus `X` not collected). The codebook says the field was not required June 1998 to 2006-10-16, and lists `!`, `?`, `f`, `p`, `m`, `t`, `u`, `w` as unexplained values in older cases. **Caution:** 7,726 of the 7,818 cases filed from 2006-10-17 have `n`, which the codebook defines as non-profit organization; that is implausible for chapter 12 debtors, and the codebook does not explain it. Lower-case `z` (453 older cases) may be the codebook's `Z` (out of range); the codebook does not say. |
-| `debt_limit` | Intended to be the chapter 12 debt limit in effect at filing, in dollars. **Currently 1,500,000 in every row; see the note below.** |
-| `result` | Outcome grouped from the FJC disposition code of the first debtor: `discharge`, `dismiss`, `transfer`, `withheld` or `other`. `NA` for cases still open at the end of the data. |
+| `NOB` | Nature of business, for business bankruptcies only (codebook). From 2006-10-17: `s` stockbroker, `c` commodity broker, `b` clearing bank, `x` railroad, `r` single asset real estate, `h` health care business, `n` non-profit organization, `o` other, blank (`NA`) consumer debt; a trailing `t` marked tax-exempt before January 2011. April 1991 to 2006-10-16: `1` farming, `2` professional, `3` retail/wholesale, `4` transportation, `5` manufacturing/mining, `6` construction, `7` real estate, `8` other business, `9` stockbroker or commodity broker, `0` railroad/non-business/no category, `Z` out of range, blank missing (before April 1991 the same without `9`, plus `X` not collected). The codebook says the field was not required June 1998 to 2006-10-16, and lists `!`, `?`, `f`, `p`, `m`, `t`, `u`, `w` as unexplained values in older cases. **Caution:** 8,515 of the 8,578 cases filed from 2006-10-17 have `n`, which the codebook defines as non-profit organization; that is implausible for chapter 12 debtors, and the codebook does not explain it. Lower-case `z` (444 older cases) may be the codebook's `Z` (out of range); the codebook does not say. |
+| `debt_limit` | Chapter 12 debt limit for family farmers in effect on `start`, in dollars, from `0-data/ch12_debt_limits.csv` (1,500,000 in 1986 to 12,562,250 from 2025-04-01). `NA` for the 4 cases that started before chapter 12 existed (1986-11-26). Family fishermen have a lower limit, which is not in this column. |
+| `result` | Outcome grouped from the FJC disposition code of the first debtor: `discharge`, `dismiss`, `transfer`, `withheld` or `other`. `open` for the 1,100 cases still open at the end of the data. Never missing. |
 | `PRFILE` | Whether the debtors filed a bankruptcy case in the previous 8 years, as reported on the petition (codebook: `y`/`n`; these files have upper case `Y`/`N`). `NA` = not reported. |
 | `D1FPRSE`, `D2FPRSE` | Whether the first / second listed debtor was pro se (not represented by an attorney) as of the latest record: `y` pro se, `n` not pro se (codebook). Before the separate debtor 2 field (2006-10-17), a single case-level value was stored in `D1FPRSE`, `y` meaning at least one debtor was pro se. `D2FPRSE` is `NA` when there is no second debtor. |
 | `JOINT` | `y` joint petition (by spouses), `n` individual petition (codebook). The codebook notes it is not generally updated in the original case when a case is split. |
-| `ECRDTRS` | Estimated number of creditors at filing, as a range code (codebook). From 2006-10-17: `A` 1-49, `B` 50-99, `C` 100-199, `D` 200-999, `E` 1,000-5,000, `F` 5,001-10,000, `G` 10,001-25,000, `H` 25,001-50,000, `I` 50,001-100,000, `J` over 100,000, `0` no category checked. April 1991 to 2006-10-16: `1` 1-15, `2` 16-49, `3` 50-99, `4` 100-199, `5` 200-999, `6` 1,000 or more, `0` no category. Before April 1991: `1` 1-15, `2` 16-49, `3` 50-99, `4` 100-999, `5` 1,000 or more, `0` no category, `X` not collected in this format. The letter codes also appear in 339 cases with an original filing date before 2006-10-17 (for example reopened or converted cases), so read the code by its letter or digit rather than by `start` alone. |
-| `DBTRTYP` | Legal form of the debtor (codebook). From 2006-10-17: `i` individual, `p` partnership, `u` corporation (publicly or closely held), LLP or LLC, `n` other, `!` missing. Older cases use digit codes, for example `0` non-business filing/no category checked and `6` other (June 1998 to 2006-10-16), and `X` (not collected before 1991, railroad June 1998 to 2006). `?` = missing. The letter codes also appear in many older cases (1,152 cases filed before 2006-10-17). |
+| `ECRDTRS` | Estimated number of creditors at filing, as a range code (codebook). From 2006-10-17: `A` 1-49, `B` 50-99, `C` 100-199, `D` 200-999, `E` 1,000-5,000, `F` 5,001-10,000, `G` 10,001-25,000, `H` 25,001-50,000, `I` 50,001-100,000, `J` over 100,000, `0` no category checked. April 1991 to 2006-10-16: `1` 1-15, `2` 16-49, `3` 50-99, `4` 100-199, `5` 200-999, `6` 1,000 or more, `0` no category. Before April 1991: `1` 1-15, `2` 16-49, `3` 50-99, `4` 100-999, `5` 1,000 or more, `0` no category, `X` not collected in this format. The letter codes also appear in 331 cases with an original filing date before 2006-10-17 (for example reopened or converted cases), so read the code by its letter or digit rather than by `start` alone. |
+| `DBTRTYP` | Legal form of the debtor (codebook). From 2006-10-17: `i` individual, `p` partnership, `u` corporation (publicly or closely held), LLP or LLC, `n` other, `!` missing. Older cases use digit codes, for example `0` non-business filing/no category checked and `6` other (June 1998 to 2006-10-16), and `X` (not collected before 1991, railroad June 1998 to 2006). `?` = missing. The letter codes also appear in many older cases (1,137 cases filed before 2006-10-17). |
 | `CASETYP` | `v` voluntary, `i` involuntary petition (codebook). Every row here is `v`; chapter 12 cases can only be voluntary. |
-| `org_chap`, `crnt_chap`, `cl_chap` | Chapter at original filing, currently (latest report) and at closing: `11`, `12` or `13`. Old FJC chapter codes before 2005-10-16 are converted to chapter numbers. `cl_chap` is `NA` for open cases. |
+| `org_chap`, `crnt_chap`, `cl_chap` | Chapter at original filing, currently (latest report) and at closing: `7`, `11`, `12` or `13`, as FJC recorded it. A case is in the file if any of the three is `12`. `cl_chap` is `NA` for open cases. |
 | `SEQ` | Whether the case is an original filing or a reopening (codebook): `0` original, `1` first reopen, `2` second reopen, and so on to `9`. `!` is an invalid value (1 case here; the codebook notes such values in several extracts). |
 | `start` | Filing date: the original filing date for split, transferred or reopened cases, otherwise the filing date. |
-| `close` | Closing date. **For cases still open, set to the end of the last fiscal year in the data (2023-09-30).** |
-| `closed` | `TRUE` in every row; see the note below. Use `result` or `cl_chap` (`NA` = open) instead. |
+| `close` | Closing date. **For cases still open, set to the end of the last fiscal year in the data (2026-09-30).** |
+| `closed` | `TRUE` if the case has a closing date, `FALSE` if it was still open at the end of the data (1,100 cases). |
 | `duration`, `duration_day` | `close - start`, in days. |
 | `duration_weeks` | The same in weeks (fractional). |
 | `duration_months` | Number of calendar months between `start` and `close`. |
@@ -380,14 +380,9 @@ current monthly income.
 
 `NA` in the financial and debtor columns means FJC did not report the value
 for that case. Many cases have `NA` for `debts`, `discharged` and the income
-columns (for example `income_current` in 4,919 of 8,991 cases).
+columns (for example `income_current` in 5,257 of 9,730 cases).
 
-**Known problems in these two files (not yet fixed):**
-
-- `debt_limit` is 1,500,000 in every row, including cases filed after 2005
-  when the limit was higher. The code compares the filing date with the
-  cut-off dates before converting it from text to a date, so the comparison
-  is wrong. Do not use this column; the limits over time are in the
-  [FAQ](../FAQ.md). Fixed in PR #19 (pending).
-- `closed` is `TRUE` in every row because it is computed over the whole file,
-  not per case. Fixed in PR #19 (pending).
+**Unlikely amounts.** Amounts are as FJC published them and some look like
+errors in the filing. Case `11268178156200` has liabilities of $1,886,356,961
+against assets of $922,142, and case `113G1191018700` has $320,080,689 against
+$1,542,902. Check for outliers before adding up or averaging the money columns.
