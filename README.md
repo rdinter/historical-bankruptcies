@@ -1,6 +1,6 @@
 # Farmer Bankruptcy Data
 
-**Data last updated: December 2026, through 2026-06-30** (U.S. Courts filings; FJC case-level data through fiscal year 2026). See the [changelog](CHANGELOG.md) for corrections and the [data dictionary](1-tidy/DATA_DICTIONARY.md) for what each file and column means.
+**Data last updated: December 2026, through 2026-09-30** (U.S. Courts filings; FJC case-level data through fiscal year 2026). See the [changelog](CHANGELOG.md) for corrections and the [data dictionary](1-tidy/DATA_DICTIONARY.md) for what each file and column means.
 
 This repository is meant as a way to disseminate data related to bankruptcies in the United States with a specific focus on farmer bankruptcies -- usually referred to as chapter 12. Chapter 12 was enacted in 1986 as a response to the 1980s farm crisis and it went into effect on November 26, 1986.
 
