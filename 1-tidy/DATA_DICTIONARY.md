@@ -91,7 +91,8 @@ How the columns relate:
 ### `national_annual.csv`
 
 One row per year, national chapter 12 filings for both the calendar year and
-the fiscal year with that number. Years 1987 to 2026. Built by adding up the
+the fiscal year with that number. Years 1987 to the
+current year. Built by adding up the
 national quarterly chapter 12 counts (including imputed quarters, below).
 
 | Column | Meaning |
@@ -106,8 +107,8 @@ national quarterly chapter 12 counts (including imputed quarters, below).
 | `QUARTERS_IMPUTED` | How many of those quarters are imputed. |
 | `COMPLETE` | `TRUE` when `QUARTERS` is 4. |
 
-- **Partial years.** Fiscal 1987 has 3 quarters and calendar 2026 has 3
-  (through 2026-09-30). Fiscal 1987 has 3 because chapter
+- **Partial years.** The current calendar and fiscal years can have fewer
+  than 4 quarters. Fiscal 1987 has 3 because chapter
   12 took effect on 1986-11-26 and the quarterly series starts with the quarter
   ending 1987-03-31: there is no value for the quarter ending 1986-12-31 (see
   [Conventions](#conventions-used-in-all-files)). Before 1995-12-31 the
@@ -130,7 +131,7 @@ national quarterly chapter 12 counts (including imputed quarters, below).
 ### `national_quarterly.csv`
 
 One row per quarter: national chapter 12 filings in the quarter (3-month
-period). Quarters ending 1995-12-31 to 2026-09-30, no imputed values.
+period). Quarters ending 1995-12-31 to the latest, no imputed values.
 
 | Column | Meaning |
 |---|---|
@@ -140,7 +141,7 @@ period). Quarters ending 1995-12-31 to 2026-09-30, no imputed values.
 ### `national_quarterly_all.csv`
 
 One row per quarter: national filings for all chapters in the quarter (3-month
-period). Quarters ending 2001-03-31 to 2026-09-30.
+period). Quarters ending 2001-03-31 to the latest.
 
 Columns: `DATE` (last day of the quarter), then the
 [filing-count columns](#filing-count-columns). `BCHAP_12` is `NA` from
@@ -150,7 +151,7 @@ before 2018-09-30.
 ### `national_monthly.csv`
 
 One row per month: national filings for all chapters in the month (1-month
-period). Months ending 2007-01-31 to 2026-09-30. 2007 to 2012 come from PACER
+period). Months ending 2007-01-31 to the latest. 2007 to 2012 come from PACER
 copies of the same F-2 table, later months from the U.S. Courts website.
 
 Columns: `DATE` (last day of the month), then the
@@ -164,7 +165,7 @@ before 2018-07-31. The three months of a quarter add up to that quarter in
 ### `district_quarterly.csv`
 
 One row per district and quarter: chapter 12 filings in the quarter (3-month
-period). Quarters ending 1995-12-31 to 2026-09-30, 95 districts in every
+period). Quarters ending 1995-12-31 to the latest, 95 districts in every
 quarter.
 
 | Column | Meaning |
@@ -176,7 +177,7 @@ quarter.
 ### `district_quarterly_imputed.csv`
 
 Same as `district_quarterly.csv` but starting with the quarter ending
-1987-03-31 (to 2026-09-30), with one extra column. It starts at 1987-03-31
+1987-03-31 (to the latest), with one extra column. It starts at 1987-03-31
 because there is no chapter 12 value for the quarter ending 1986-12-31 (see
 [Conventions](#conventions-used-in-all-files)).
 
@@ -196,7 +197,7 @@ Arkansas meaning as above; the combined `ARKANSAS` name is `NA` from
 ### `district_quarterly_all.csv`
 
 One row per district and quarter: filings for all chapters in the quarter
-(3-month period). Quarters ending 2001-03-31 to 2026-09-30.
+(3-month period). Quarters ending 2001-03-31 to the latest.
 
 Columns: `DATE`, `DISTRICT`, `STATE`, `CIRCUIT`, then the
 [filing-count columns](#filing-count-columns). `NA` pattern as in
@@ -209,7 +210,7 @@ The districts add up to the national file.
 ### `district_monthly.csv`
 
 One row per district and month: filings for all chapters in the month (1-month
-period). Months ending 2007-01-31 to 2026-09-30. 2007 to 2012 come from PACER
+period). Months ending 2007-01-31 to the latest. 2007 to 2012 come from PACER
 copies of the same F-2 table, later months from the U.S. Courts website.
 
 Columns: `DATE`, `DISTRICT`, `STATE`, `CIRCUIT`, then the
@@ -262,7 +263,7 @@ Sources (all via `0-data/uscourts/f5a/f5a.csv`, built by
 | 1998-12-31; 2004-12-31 to 2008-12-31 (calendar years); 2009-09-30; 2010-03-31 to 2012-12-31 (every quarter) | U.S. Courts F-5A tables from PACER (`0-data/uscourts/f5a/pacer_counties.zip`). The 1998 table matches the Goss data exactly. |
 | 2015-03-31, 2015-06-30, 2015-09-30 | FJC case counts, made the same way as in the next row, because the published F-5A tables are wrong (see below). |
 | 2008-09-30, 2009-03-31, 2009-06-30, 2009-12-31 | Rolling 12-month sums of FJC IDB case counts by debtor county (`0-data/fjc/IDB/f5a_quarterly.csv`), because there is no F-5A table for these dates. |
-| 2013-03-31 onward | U.S. Courts F-5A tables from the website, one per quarter (55 tables, 2013-03-31 to 2026-09-30). |
+| 2013-03-31 onward | U.S. Courts F-5A tables from the website, one per quarter. |
 
 How the sources compare with the national F-2 totals (four quarters added up),
 summed over all counties:
@@ -293,12 +294,12 @@ have these dates.
 ### `county_annual.csv`
 
 Calendar years: the 12-month periods ending December 31, every year from
-1990-12-31 to 2025-12-31.
+1990-12-31 to the latest.
 
 ### `county_12months.csv`
 
 Every available 12-month period: each year end from 1990-12-31 to 2007-12-31,
-then every quarter end from 2008-09-30 to 2026-09-30. Consecutive quarterly
+then every quarter end from 2008-09-30 to the latest. Consecutive quarterly
 rows for the same county overlap by 9 months, so do not add them up.
 
 ## FJC case-level files
