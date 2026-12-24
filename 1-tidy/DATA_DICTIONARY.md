@@ -264,8 +264,29 @@ Sources (all via `0-data/uscourts/f5a/f5a.csv`, built by
 The FJC-based values are used only for dates with no F-5A table; from
 2013-03-31 every date has one, so the FJC values are dropped there. The two
 sources are built differently (FJC case snapshots by first-debtor county
-versus the published table), so check for a break between 2012-12-31 and
-2013-03-31 before relying on changes across it. There are no county data for 2004 to mid-2008.
+versus the published table), but the switch causes no material break:
+
+- Summed over all counties, total filings are 0.1% to 0.3% above the national
+  F-2 total on the FJC-based dates and within 0.1% of it from 2013-03-31
+  through 2014. For chapter 12 the FJC-based sums are up to 1.4% high (517
+  against 510 at 2012-12-31), then within 0.5%.
+- Where both sources exist (2013-03-31 to 2019-09-30), the FJC totals are
+  within 0.3% of the F-5A totals. Apart from the three dates below, about 99%
+  of counties agree to within 5% or one filing on each date.
+
+There are no county data for 2004 to mid-2008.
+
+**Known problem in the source: 2014-12-31, 2015-03-31 and 2015-06-30.** On
+these three dates the published F-5A tables credit about 2% to 3% of all
+filings to the wrong counties. For example, Stanislaus County, CA (6099) goes
+1,514, 3,665, 3,138, 1,706, 1,121 over the five quarters from 2014-12-31 to
+2015-12-31, which is impossible for rolling 12-month totals: the filings
+behind the jump would still be in the window at 2015-12-31. FJC case counts
+show 1,949 at 2015-03-31. Cook County, IL (17031) is about 1,850 too low on
+the same date. The U.S. Courts Excel and PDF files both have these numbers, so
+this is not a parsing error, and the files here keep the values as published.
+National totals are not affected. `county_annual.csv` is affected for 2014
+only; `county_12months.csv` for all three dates.
 
 ### `county_annual.csv`
 
