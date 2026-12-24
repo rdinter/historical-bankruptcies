@@ -35,7 +35,7 @@ Rscript install-packages.R
 It only installs what is missing; it does not update or remove anything. To do the same by hand:
 
 ```R
-install.packages(c("data.table", "gdata", "gganimate", "gifski", "haven",
+install.packages(c("data.table", "gdata", "gganimate", "gifski",
                    "httr", "httr2", "knitr", "lubridate", "maps", "readxl",
                    "remotes", "rmarkdown", "rvest", "scales", "sf", "stringi",
                    "stringr", "tabulapdf", "tidyverse", "usmap", "xlsx",
@@ -59,7 +59,6 @@ remotes::install_github("rdinter/usdarnass")
 - data.table - fast reading of the large FJC files
 - gdata, xlsx - fallback readers for old Excel files that `readxl` cannot read
 - gganimate, gifski, maps, sf, usmap - maps and map animations in [2-eda](2-eda)
-- haven - reading SAS files for the FJC data
 - httr2, rvest, xml2 - downloading from USCourts.gov and the FJC (`httr` is still loaded by `0-data/0-ers.R`)
 - knitr, rmarkdown - rendering the FAQ and the 2-eda reports
 - lubridate - dates

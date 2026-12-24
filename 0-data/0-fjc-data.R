@@ -22,8 +22,7 @@ text_files <- c("cpbank08to17.zip", "cpbank18on_0.zip")
 
 # FJC publishes the same data as SAS files too: one per year, and 5 and 10
 #  year files. Set to TRUE to download everything on the page (about 7 GB in
-#  all). The yearly ones are needed only to rerun 0-fjc-f5a.R, whose output
-#  is in git.
+#  all). No script here reads them.
 sas_files <- FALSE
 
 # Rvest links

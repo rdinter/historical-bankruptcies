@@ -52,7 +52,9 @@ f5a_qtrly <- read_csv("0-data/fjc/IDB/f5a_quarterly.csv") |>
   mutate_if(is.numeric, ~ifelse(is.na(.), 0, .)) |> 
   # replace(is.na(.), 0) #|> 
   mutate(DATE = as.Date(DATE),
-        FIPS = parse_number(FIPS))
+        FIPS = parse_number(FIPS)) |> 
+  # Published tables cover every quarter from 2010-03-31 on
+  filter(DATE < "2010-03-31")
 
 f5a_year <- f5a_qtrly |> 
   group_by(DISTRICT_NS, FIPS) |> 
