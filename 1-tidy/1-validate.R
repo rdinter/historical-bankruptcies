@@ -124,6 +124,12 @@ check_none(
   "raw monthly: months missing between the first and last month"
 )
 
+# 2007-2012 come from pacer_monthly.zip, later months from U.S. Courts files
+check_none(
+  tibble(FIRST = min(monthly$DATE)) |> filter(FIRST != "2007-01-31"),
+  "raw monthly: does not start at 2007-01-31 (were the PACER files read?)"
+)
+
 # Every period should have (close to) every district: currently 93 or 94
 check_none(
   quarterly |> filter(!is.na(impute)) |> count(DATE) |> filter(n < 90),
@@ -231,6 +237,10 @@ check_none(missing_periods(nat_qtr_all$DATE, "quarter"),
            "national_quarterly_all: missing quarters")
 check_none(missing_periods(nat_month$DATE, "month"),
            "national_monthly: missing months")
+
+check_none(tibble(FIRST = c(min(nat_month$DATE), min(dist_month$DATE))) |>
+             filter(FIRST != min(monthly$DATE)),
+           "monthly tidy files do not start with the raw monthly data")
 
 # National chapter 12 has never been below ~50 a quarter or ~5 a month
 check_none(nat_qtr |> filter(is.na(CHAP_12) | CHAP_12 <= 0),
