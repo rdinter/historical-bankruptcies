@@ -160,6 +160,13 @@ for (file in files) {
                select(CASEKEY, closed, CLOSEDT, close),
              paste0(file, ": close is not CLOSEDT for a closed case"))
 
+  # result: "open" exactly for the cases still open, never blank
+  check_none(cases |>
+               filter(is.na(result) | (result == "open") != !closed) |>
+               select(CASEKEY, closed, result, close),
+             paste0(file, ": result is blank, or not \"open\" exactly for ",
+                    "open cases"))
+
   pre_ch12 <- sum(cases$start < min(limits$date), na.rm = TRUE)
   if (pre_ch12 > 0) {
     cat(file, ": ", pre_ch12, " case(s) started before ",

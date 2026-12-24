@@ -134,13 +134,14 @@ old_codes <- c("1", "2", "3", "4", "5", "6")
 # 0 = No Category Checked
 # Blank = Missing / Case Still Pending
 
+# y is the closing date, an empty string while the case is open
 fdsp <- function(x, y) {
   case_when(x %in% c("A","B","D","4") ~ "discharge",
             x %in% c("H","I","J","K","T","U") ~ "dismiss",
             x %in% c("L","M") ~ "transfer",
             x %in% c("N","O","P","S") ~ "withheld",
             x %in% c("E","F","G","R","X","Y","Z")~"other",
-            is.na(y) ~ "open",
+            y == "" ~ "open",
             T ~ "")
 }
 
@@ -149,7 +150,7 @@ pre_bapcpa_fdsp <- function(x, y) {
             x %in% c("5") ~ "dismiss",
             x %in% c("6","7") ~ "transfer",
             x %in% c("2","3","8","0") ~ "other",
-            is.na(y) ~ "open",
+            y == "" ~ "open",
             T ~ "")
 }
 
