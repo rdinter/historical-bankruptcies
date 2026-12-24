@@ -33,7 +33,8 @@ from the files as of the latest data update (U.S. Courts data through
   chapter 12 series start with the quarter ending 1987-03-31 (or later). The
   combined F-2 three-month file (`0-data/uscourts/f2_three/f2_three.csv`) has
   rows dated 1986-12-31, but they hold no chapter 12 values (no district has a
-  reported or imputed value), so there is no separate value for that quarter.
+  reported or imputed value), so there is no separate value for that quarter:
+  its filings are folded into the 1987-03-31 quarter.
   See [`national_annual.csv`](#national_annualcsv).
 - **Districts.** `DISTRICT` is the bankruptcy court district in upper case
   (95 distinct values, including Guam, Puerto Rico, the Virgin Islands and the
@@ -112,8 +113,12 @@ national quarterly chapter 12 counts (including imputed quarters, below).
   [Conventions](#conventions-used-in-all-files)). Before 1995-12-31 the
   quarters are imputed from twelve-month F-2 tables (below), so the roughly
   five weeks of filings from 1986-11-26 to 1986-12-31 have no quarter of their
-  own. Whether they are counted in the imputed 1987-03-31 quarter, or not at
-  all, is not established. Calendar 1986 has no row. Their `COMPLETE` / `COMPLETE_FISCAL` is `FALSE`. Do not
+  own: the back-solving method folds them into the 1987-03-31 quarter, which
+  equals the twelve-month total ending 1987-03-31 (see
+  [`0-data/uscourts/archived/README.md`](../0-data/uscourts/archived/README.md#backsolving-quarterly-data)).
+  So fiscal 1987 still covers every chapter 12 filing of that fiscal year,
+  even though it has only 3 quarters and `COMPLETE_FISCAL` is `FALSE`, and
+  calendar 1987 includes the 1986 filings. Calendar 1986 has no row. Their `COMPLETE` / `COMPLETE_FISCAL` is `FALSE`. Do not
   compare an incomplete year with full years.
 - **Imputed years.** All quarters before 1995-12-31 are imputed (calendar
   1987 to 1995 and fiscal 1987 to 1995; calendar 1995 has 3 imputed quarters).
