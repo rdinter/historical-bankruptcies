@@ -10,6 +10,7 @@
 #    step padded quarters up to today's date
 #  - BCHAP_12 was published as 0 after 2018 even though it is not reported
 #  - October and November months were given the previous fiscal year
+#  - three published county tables of 2015 had filings in the wrong counties
 
 # ---- start --------------------------------------------------------------
 
@@ -418,6 +419,37 @@ for (f in c("county_annual.csv", "county_12months.csv")) {
     paste0(f, ": counties differ by more than 1% from four national quarters")
   )
 }
+
+# The published county tables for 2015-03-31, 2015-06-30 and 2015-09-30 had 2%
+#  to 5% of all filings in the wrong counties, with the right national totals.
+#  On every other date at most 0.3% are in another county than in the FJC case
+#  data. Dates after the last FJC quarter are not checked.
+fjc_county <- read_csv("0-data/fjc/IDB/f5a_quarterly.csv",
+                       show_col_types = FALSE, guess_max = 1e6) |>
+  mutate(FIPS = parse_number(as.character(D1CNTY))) |>
+  filter(!is.na(FIPS)) |>
+  group_by(FIPS, DATE = QTR_ENDED) |>
+  summarise(FJC = sum(TOTAL_FILINGS), .groups = "drop") |>
+  complete(FIPS, DATE, fill = list(FJC = 0)) |>
+  arrange(FIPS, DATE) |>
+  group_by(FIPS) |>
+  mutate(FJC = zoo::rollapplyr(FJC, 4, sum, fill = NA)) |>
+  ungroup() |>
+  filter(!is.na(FJC))
+
+check_none(
+  read_tidy("county_12months.csv") |>
+    filter(!is.na(TOTAL_FILINGS)) |>
+    select(DATE, FIPS, TOTAL_FILINGS) |>
+    full_join(fjc_county, by = c("DATE", "FIPS")) |>
+    group_by(DATE) |>
+    filter(any(!is.na(TOTAL_FILINGS)), any(!is.na(FJC))) |>
+    summarise(MOVED = sum(abs(coalesce(TOTAL_FILINGS, 0) -
+                                coalesce(FJC, 0))) / 2 /
+                sum(TOTAL_FILINGS, na.rm = TRUE)) |>
+    filter(MOVED > 0.01),
+  "county_12months: more than 1% of filings in another county than in FJC data"
+)
 
 # ---- warnings: things to look at, not necessarily wrong ------------------
 

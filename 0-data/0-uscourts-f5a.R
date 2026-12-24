@@ -22,6 +22,11 @@ data_source <- paste0(local_dir, "/raw")
 if (!file.exists(local_dir)) dir.create(local_dir, recursive = T)
 if (!file.exists(data_source)) dir.create(data_source)
 
+# Published tables that credit 2% to 5% of filings to the wrong counties. (The
+#  Excel and PDF files agree, so it is not a parsing error.) The FJC counts are
+#  used for these dates instead: 1-tidy/1-validate.R compares every other date.
+wrong_counties <- as.Date(c("2015-03-31", "2015-06-30", "2015-09-30"))
+
 # ---- read ---------------------------------------------------------------
 
 
@@ -52,14 +57,20 @@ f5a_qtrly <- read_csv("0-data/fjc/IDB/f5a_quarterly.csv") |>
   mutate_if(is.numeric, ~ifelse(is.na(.), 0, .)) |> 
   # replace(is.na(.), 0) #|> 
   mutate(DATE = as.Date(DATE),
-        FIPS = parse_number(FIPS)) |> 
-  # Published tables cover every quarter from 2010-03-31 on
-  filter(DATE < "2010-03-31")
+        FIPS = parse_number(FIPS))
 
 f5a_year <- f5a_qtrly |> 
   group_by(DISTRICT_NS, FIPS) |> 
   mutate_at(vars(-DATE, -DISTRICT_NS, -FIPS),
-            function(x) rollapplyr(x, 4, sum, fill = NA))
+            function(x) rollapplyr(x, 4, sum, fill = NA)) |> 
+  # Published tables cover every quarter from 2010-03-31 on
+  filter(DATE < "2010-03-31" | DATE %in% wrong_counties)
+
+if (!all(wrong_counties %in% f5a_year$DATE)) {
+  stop("f5a_quarterly.csv has no FJC counts for ",
+       paste(setdiff(as.character(wrong_counties),
+                     as.character(f5a_year$DATE)), collapse = ", "))
+}
 
 f5a_year1 <- read_csv("0-data/uscourts/district_ns.csv") |> 
   right_join(f5a_year) |> 
@@ -269,12 +280,14 @@ f5a <- read_csv("0-data/uscourts/district_ns.csv") |>
          FISCAL_YEAR = year(floor_date(DATE + 1, unit = "year")),
          ST_ABRV = state.abb[match(STATE,toupper(state.name))],
          ST_ABRV = ifelse(STATE == "DISTRICT OF COLUMBIA", "DC", ST_ABRV)) |> 
-  arrange(DATE)
+  arrange(DATE) |> 
+  filter(!DATE %in% wrong_counties)
 
 miss_date <- unique(f5a$DATE)
 
 # Now bind_rows with the f5a_year: the FJC counts fill in only the dates that
-#  have no published table (2008-09-30, 2009-03-31, 2009-06-30, 2009-12-31)
+#  have no published table (2008-09-30, 2009-03-31, 2009-06-30, 2009-12-31) or
+#  a wrong one (wrong_counties)
 f5a <- f5a_year1 |> 
   filter(!(DATE %in% miss_date)) |> 
   bind_rows(f5a) |> 
