@@ -22,63 +22,58 @@ f2_files <- dir(data_source, full.names = T, pattern = ".xls")
 
 # ---- excel-files --------------------------------------------------------
 
-# HACK: f2_one tables beginning on 2018-09-30 have 6 sheets instead of 3 due
-#  to how they now lump chapters 9, 12, and 15
+# Each file holds the three months of a quarter. Up to 2018-06-30 that is
+#  three sheets, one per month. From 2018-09-30 chapters 9, 12 and 15 are
+#  lumped as "other" on each month's sheet and broken out on a second sheet,
+#  so there are six: month 1, month 1 (9, 12, 15), month 2, ... The layout
+#  of each sheet is read from its header (sheet_layout()), and the title of
+#  each sheet must name the month it is used for.
 
 xls_f2 <- map(f2_files, function(x){
-  f2_date <- str_replace_all(str_sub(basename(x), 8, 17), "_", "/")
-  print(f2_date)
+  f2_date <- file_date(x, "f2_one")
+  print(format(f2_date, "%Y/%m/%d"))
   f2_sheets <- excel_sheets(x)
   
-  if (length(f2_sheets) > 3) { # Address changes in chapter reports
-    #################################
-    temp    <- map(f2_sheets, function(y) {
-      temp1 <- read_excel(x, col_names = F, sheet = y)
-      
-      temp1 <- temp1[, colSums(is.na(temp1)) < nrow(temp1)]
-      
-      if (grepl("12", y)) {
-        col_names <- f2_names_other
-      } else {
-        temp1 <- keep_cols(temp1, 15)
-        col_names <- if (f2_date > "2018/09/29") f2_names_2018 else f2_names
-      }
-      
-      results <- district_rows(temp1, col_names, upper = TRUE)
-      
-      results$DATE <- str_sub(basename(x), 8, 17)
-      results$DATE <- str_replace_all(results$DATE, "_", "/")
-      
-      results$month <- as.numeric(str_sub(basename(x), 13, 14)) -
-        3 + ceiling(match(y, f2_sheets)/2)
-      
-      results$DATE <- as.Date(as.yearmon(paste0(str_sub(results$DATE, 1, 5),
-                                                results$month), "%Y/%m"),
-                              frac = 1)
-      
-      return(results)
-    })
-  } else if (length(f2_sheets) == 3) {
-    temp    <- map(1:3, function(y) {
-      temp1 <- read_excel(x, col_names = F, sheet = y)
-      
-      temp1 <- temp1[, colSums(is.na(temp1)) < nrow(temp1)]
-      temp1 <- keep_cols(temp1, 15)
-      
-      results <- district_rows(temp1, f2_names)
-      
-      results$DATE <- str_sub(basename(x), 8, 17)
-      results$DATE <- str_replace_all(results$DATE, "_", "/")
-      
-      results$month <- as.numeric(str_sub(basename(x), 13, 14)) - 3 + y
-      
-      results$DATE <- as.Date(as.yearmon(paste0(str_sub(results$DATE, 1, 5),
-                                                results$month), "%Y/%m"),
-                              frac = 1)
-      
-      return(results)
-    })
+  sheets <- map(seq_along(f2_sheets), function(y) {
+    temp1 <- read_excel(x, col_names = F, sheet = y)
+    temp1[, colSums(is.na(temp1)) < nrow(temp1)]
+  })
+  layouts <- map_chr(seq_along(sheets),
+                     ~ sheet_layout(sheets[[.x]], x, .x))
+  
+  if (identical(layouts, rep("old", 3))) {
+    sheet_month <- 1:3
+  } else if (identical(layouts, rep(c("2018", "other"), 3))) {
+    sheet_month <- rep(1:3, each = 2)
+  } else {
+    parse_fail(x, NULL, "unexpected sheet layouts (",
+               paste(layouts, collapse = ", "), "); expected three monthly ",
+               "sheets, or three pairs of a monthly sheet and its chapter ",
+               "9/12/15 sheet")
   }
+  if ((f2_date >= as.Date("2018-09-30")) != (layouts[1] == "2018")) {
+    # The layout comes from the sheets; the date is only a cross-check
+    parse_fail(x, NULL, "the \"other chapters\" layout is expected from ",
+               "2018-09-30 on, and only then")
+  }
+  
+  temp <- map(seq_along(sheets), function(y) {
+    month <- as.numeric(format(f2_date, "%m")) - 3 + sheet_month[y]
+    month_end <- as.Date(as.yearmon(paste0(format(f2_date, "%Y/"), month),
+                                    "%Y/%m"), frac = 1)
+    
+    col_names <- switch(layouts[y], old = f2_names, "2018" = f2_names_2018,
+                        other = f2_names_other)
+    temp1 <- fit_columns(sheets[[y]], col_names, x, y)
+    check_period(temp1, x, y, month_end)
+    
+    results <- district_rows(temp1, col_names, x, y, f2_date)
+    
+    results$month <- month
+    results$DATE <- month_end
+    
+    return(results)
+  })
   
   results <- bind_rows(temp)
   
@@ -95,6 +90,8 @@ xls_f2 <- map(f2_files, function(x){
 
 # ---- pacer --------------------------------------------------------------
 
+# Files in raw/pacer, if any, are named like xx_YYYY-MM-DD.xls (no such files
+#  at present).
 f2_files <- dir(paste0(data_source, "/pacer"), full.names = T,
                 pattern = ".xls")
 
@@ -105,13 +102,14 @@ pacer_f2 <- map(f2_files, function(x){
   # Alternative
   # temp <- gdata::read.xls(x)
   
+  pacer_date <- file_date(x, ".{2}", sep = "[-_]")
+  
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
-  temp <- keep_cols(temp, 15)
+  temp <- fit_columns(temp, f2_names, x)
   
-  results <- district_rows(temp, f2_names)
+  results <- district_rows(temp, f2_names, x, NULL, pacer_date)
   
-  results$DATE <- str_sub(basename(x), 4, 13)
-  results$DATE <- as.Date(str_replace_all(results$DATE, "-", "/"), "%Y/%m/%d")
+  results$DATE <- pacer_date
   
   results$month <- month(results$DATE)
   
@@ -124,8 +122,7 @@ f2_one <- bind_rows(pacer_f2, xls_f2)
 
 # Next, need to remove the Circuits and Total. Then turn values to numeric.
 #  There's a problem with commas when coerced to numeric, remove commas
-circuits <- c("10TH", "11TH", "1ST", "2ND", "3RD", "4TH",
-              "5TH", "6TH", "7TH", "8TH", "9TH", "TOTAL")
+#  (circuits is defined in R/parse-uscourts.R)
 f2_one <- f2_one |> 
   filter(!(DISTRICT_NS %in% circuits)) |> 
   # (the data are still grouped by DISTRICT_NS and DATE, which across()

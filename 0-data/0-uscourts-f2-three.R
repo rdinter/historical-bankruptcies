@@ -35,28 +35,42 @@ f2_files <- dir(data_source, full.names = T, pattern = ".xls")
 
 xls_f2 <- map(f2_files, function(x){
   print(x)
+  period_end <- file_date(x, "f2_three")
   temp    <- tryCatch(read_excel(x, col_names = F),
                       error = function(e) xlsx::read.xlsx(x, 1))
   
   # remove columns full of NA
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
   
-  # Sometimes read_excel doesn't read all the columns, so need to adjust
-  temp <- keep_cols(temp, 15)
+  # From 2018-09-30 chapters 9, 12 and 15 are grouped as "other" on the
+  #  first sheet and broken out on the second. The layout is read from the
+  #  header; the date is only a cross-check.
+  layout <- sheet_layout(temp, x, 1)
+  if (!layout %in% c("old", "2018") ||
+      (period_end >= as.Date("2018-09-30")) != (layout == "2018")) {
+    parse_fail(x, 1, "unexpected layout \"", layout, "\" for this date; ",
+               "the \"other chapters\" layout is expected from 2018-09-30 ",
+               "on, and only then")
+  }
+  col_names <- if (layout == "2018") f2_names_2018 else f2_names
   
-  results <- district_rows(temp, f2_names, upper = TRUE)
+  temp <- fit_columns(temp, col_names, x, 1)
+  check_period(temp, x, 1, period_end)
   
-  file_date <- basename(x) |> 
-    str_sub(10, 19) |> 
-    str_replace_all("_", "/")
-  results$DATE <- file_date
+  results <- district_rows(temp, col_names, x, 1, period_end)
   
-  # HACK for update to how the US Courts reports f2 tables with OTHER chapters
-  if (file_date > "2018/09/29") {
-    names(results) <- c(f2_names_2018, "DATE")
-    
-    results2 <- district_rows(read_excel(x, sheet = 2), f2_names_other,
-                              upper = TRUE)
+  results$DATE <- format(period_end, "%Y/%m/%d")
+  
+  if (layout == "2018") {
+    if (length(excel_sheets(x)) < 2) {
+      parse_fail(x, NULL, "no second (chapter 9/12/15) sheet")
+    }
+    temp2 <- read_excel(x, sheet = 2)
+    if (sheet_layout(temp2, x, 2) != "other") {
+      parse_fail(x, 2, "expected the chapter 9/12/15 sheet")
+    }
+    temp2 <- fit_columns(temp2, f2_names_other, x, 2)
+    results2 <- district_rows(temp2, f2_names_other, x, 2, period_end)
     
     results <- results2 |> 
       select(DISTRICT_NS, CHAP_9, CHAP_12, CHAP_15) |> 
@@ -76,6 +90,7 @@ f2_pdf <- f2_pdf[grepl("2004_12_31|2005_03_31", f2_pdf)]
 
 # Read in those dang pdf files
 pdf_f2 <- map(f2_pdf, function(x) {
+  pdf_date <- file_date(x, "f2_three")
   temp <- extract_tables(x, col_names = FALSE)
   
   temp_df <- map(temp, function(y) {
@@ -98,13 +113,20 @@ pdf_f2 <- map(f2_pdf, function(x) {
   
   temp <- bind_rows(temp_df)
   
+  # The PDF tables have no header rows to check, so check the number of
+  #  columns, the row labels and the counts
+  if (ncol(temp) != length(f2_names)) {
+    parse_fail(x, NULL, "expected ", length(f2_names), " columns in the ",
+               "PDF tables but found ", ncol(temp))
+  }
   names(temp) <- f2_names
   
   # Remove punctuation and white spaces
   temp$DISTRICT_NS <- clean_label(temp$DISTRICT_NS)
+  check_districts(temp$DISTRICT_NS, pdf_date, x)
+  check_counts(temp, f2_names[-1], x)
   
-  temp$DATE <- str_sub(basename(x), 10, 19)
-  temp$DATE <- str_replace_all(temp$DATE, "_", "/")
+  temp$DATE <- format(pdf_date, "%Y/%m/%d")
   
   return(temp)
 })
@@ -116,8 +138,7 @@ f2_three <- bind_rows(xls_f2, pdf_f2) |>
 
 # Next, need to remove the Circuits and Total. Then turn values to numeric.
 #  There's a problem with commas when coerced to numeric, remove commas
-circuits <- c("10TH", "11TH", "1ST", "2ND", "3RD", "4TH",
-              "5TH", "6TH", "7TH", "8TH", "9TH", "TOTAL")
+#  (circuits is defined in R/parse-uscourts.R)
 f2_three <- f2_three |> 
   filter(!(DISTRICT_NS %in% circuits)) |> 
   mutate(across(-c(DISTRICT_NS, DATE), ~as.integer(gsub(",", "", .x))))
