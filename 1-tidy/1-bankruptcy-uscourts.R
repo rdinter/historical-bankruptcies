@@ -150,7 +150,9 @@ county <- read_parsed("0-data/uscourts/f5a/f5a.csv") |>
 goss   <- read_csv("0-data/uscourts/archived/f5a/f5a_goss.csv") |>
   #read_rds("0-data/uscourts/archived/f5a/f5a_goss.rds") |>
   mutate(DATE = as.Date(paste0(YEAR, "-12-31"))) |>
-  select(-YEAR, -NAME)
+  select(-YEAR, -NAME) |>
+  # 1998 is in both, with the same counts: use the F-5A table
+  filter(!DATE %in% county$DATE)
 
 j5 <- county |>
   full_join(goss) |>
