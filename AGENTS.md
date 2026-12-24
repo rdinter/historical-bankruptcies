@@ -43,6 +43,11 @@ overwrites the ignored `.rds` there regardless of branch.
 - Raw data, tidy outputs and code changes go in separate commits.
 - When a regenerated file changes, check that only the intended values
   changed (same rows, same columns) and say so in the pull request.
+- A data update (new raw release) must update the "Data last updated" line
+  at the top of `README.md` and add an entry to `CHANGELOG.md`. Any
+  correction or change to the files in `1-tidy/bankruptcy/` also gets a
+  `CHANGELOG.md` entry, and new or changed columns go in
+  `1-tidy/DATA_DICTIONARY.md`.
 
 ## Planned work and pull requests
 
