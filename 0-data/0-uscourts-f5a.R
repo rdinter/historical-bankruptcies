@@ -10,6 +10,8 @@ library(stringr)
 library(tidyverse)
 library(zoo)
 
+source("R/parse-uscourts.R")
+
 # F-5a Tables start the quarter ending on 31 March 2013 then continue
 #  indefinitely. The files start of as .xls files, but it seems like they
 #  have shifted to the .xlsx format as of 31 September 2016.
@@ -78,42 +80,21 @@ f5a_txt_files <- dir(data_source, pattern = ".txt",
                      full.names = T, recursive = T)
 
 txt_f5a <- map(f5a_txt_files, function(x) {
+  txt_date <- file_date(x, "f5a")
+  # read_fwf() always returns the 16 columns of txt_pos, so the column
+  #  count cannot be checked here; the district and count checks below
+  #  still apply. (No .txt files are in raw/ at present.)
   temp    <- read_fwf(x, col_positions = txt_pos,
                       col_types = cols(.default = "c"))
-  
-  # Sometimes read_excel doesn't read all the columns, so need to adjust
-  if (ncol(temp) != 16) temp <- gdata::read.xls(x)
   
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
   temp <- temp[rowSums(is.na(temp)) != ncol(temp), ]
   
-  # Format to upper case, remove punctuation and white spaces
-  temp$COUNTY <- gsub("[[:punct:]]", "", temp$COUNTY)
-  temp$COUNTY <- gsub(" ", "", temp$COUNTY)
+  results <- county_rows(temp, x) |> 
+    through_gas(x, NULL, txt_date) |> 
+    county_counts(NBCHAP_13, x)
   
-  begin   <- grep("TOTAL", toupper(temp$COUNTY))
-  # in case of another "TOTAL" instance
-  if (length(begin) > 1) begin <- begin[1]
-  
-  done    <- nrow(temp)
-  
-  results <- as.data.frame(temp[begin:done,])
-  results[results == " "] <- ""
-  results[results == ""] <- NA
-  results$DISTRICT_NS <- ifelse(is.na(results$FIPS), results$COUNTY, NA)
-  results <- fill(results, DISTRICT_NS)
-  
-  done   <- grep("GAS", toupper(results$DISTRICT_NS))
-  results <- results[seq(1, max(done)),]
-  
-  results <- results |> 
-    filter(!is.na(FIPS)) |> 
-    mutate_at(vars(TOTAL_FILINGS:NBCHAP_13),
-              list(~as.integer(gsub(",", "", .))))
-  results[is.na(results)] <- 0
-  
-  results$DATE <- str_sub(basename(x), 5, 14)
-  results$DATE <- str_replace_all(results$DATE, "_", "/")
+  results$DATE <- format(txt_date, "%Y/%m/%d")
   
   results$FIPS <- parse_number(str_remove(results$FIPS, "\\*"))
   
@@ -124,91 +105,54 @@ f5a_txt <- bind_rows(txt_f5a)
 
 # ---- excel-files --------------------------------------------------------
 
+f5a_names <- c("COUNTY", "FIPS", f2_names[-1])
+f5a_names_2018 <- c("COUNTY", "FIPS", f2_names_2018[-1])
+f5a_names_other <- c("COUNTY", "FIPS", f2_names_other[-1])
+
 xls_f5a <- map(f5a_files, function(x) {
-  temp    <- tryCatch(read_excel(x, col_names = F),
-                      error = function(e) xlsx::read.xls(x, 1))
-  
-  # Sometimes read_excel doesn't read all the columns, so need to adjust
-  if (ncol(temp) != 16) temp <- xlsx::read.xls(x, 1)
+  period_end <- file_date(x, "f5a")
+  temp    <- read_excel(x, col_names = F)
   
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
   
-  names(temp) <- c("COUNTY", "FIPS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13")
+  # From 2018-09-30 chapters 9, 12 and 15 are grouped as "other" on the
+  #  first sheet and broken out on the second. The layout is read from the
+  #  header; the date is only a cross-check.
+  layout <- sheet_layout(temp, x, 1)
+  if (!layout %in% c("old", "2018") ||
+      (period_end >= as.Date("2018-09-30")) != (layout == "2018")) {
+    parse_fail(x, 1, "unexpected layout \"", layout, "\" for this date; ",
+               "the \"other chapters\" layout is expected from 2018-09-30 ",
+               "on, and only then")
+  }
+  col_names <- if (layout == "2018") f5a_names_2018 else f5a_names
   
-  # Format to upper case, remove punctuation and white spaces
-  temp$COUNTY <- gsub("[[:punct:]]", "", temp$COUNTY)
-  temp$COUNTY <- gsub(" ", "", temp$COUNTY)
-  temp$COUNTY <- toupper(temp$COUNTY)
+  temp <- fit_columns(temp, col_names, x, 1)
+  check_period(temp, x, 1, period_end)
+  names(temp) <- col_names
   
-  begin   <- grep("TOTAL", toupper(temp$COUNTY))
-  # in case of another "TOTAL" instance
-  if (length(begin) > 1) begin <- begin[1]
+  results <- county_rows(temp, x, 1) |> 
+    through_gas(x, 1, period_end) |> 
+    county_counts(NBCHAP_13, x, 1)
   
-  done    <- nrow(temp)
+  results$DATE <- format(period_end, "%Y/%m/%d")
   
-  results <- as.data.frame(temp[begin:done,])
-  results[results == " "] <- ""
-  results[results == ""] <- NA
-  results$DISTRICT_NS <- ifelse(is.na(results$FIPS), results$COUNTY, NA)
-  results <- fill(results, DISTRICT_NS)
-  
-  
-  done   <- grep("GAS", toupper(results$DISTRICT_NS))
-  results <- results[seq(1, max(done)),]
-  
-  results <- results |> 
-    filter(!is.na(FIPS)) |> 
-    mutate_at(vars(TOTAL_FILINGS:NBCHAP_13),
-              list(~as.integer(gsub(",", "", .))))
-  results[is.na(results)] <- 0
-  
-  file_date <- basename(x) |> 
-    str_sub(5, 14) |> 
-    str_replace_all("_", "/")
-  results$DATE <- file_date
-  
-  # HACK for update to how the US Courts reports f2 tables with OTHER chapters
-  if (file_date > "2018/09/29") {
-    new_names <- c("COUNTY", "FIPS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_13", "TOTAL_OTHER", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_13", "TOTAL_BCHAP_OTHER",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13", "DISTRICT_NS", "DATE")
-    names(results) <- new_names
-    
+  if (layout == "2018") {
+    if (length(excel_sheets(x)) < 2) {
+      parse_fail(x, NULL, "no second (chapter 9/12/15) sheet")
+    }
     temp2 <- read_excel(x, sheet = 2)
-    names(temp2) <- c("COUNTY", "FIPS", "TOTAL_FILINGS", "CHAP_9",
-                      "CHAP_12", "CHAP_15", "OTHERS")
+    if (sheet_layout(temp2, x, 2) != "other") {
+      parse_fail(x, 2, "expected the chapter 9/12/15 sheet")
+    }
+    temp2 <- fit_columns(temp2, f5a_names_other, x, 2)
+    names(temp2) <- f5a_names_other
     
-    # Format to upper case, remove punctuation and white spaces
-    temp2$COUNTY <- gsub("[[:punct:]]", "", temp2$COUNTY)
-    temp2$COUNTY <- gsub(" ", "", temp2$COUNTY)
-    temp2$COUNTY <- toupper(temp2$COUNTY)
-    
-    begin   <- grep("TOTAL", toupper(temp2$COUNTY))
-    # in case of another "TOTAL" instance
-    if (length(begin) > 1) begin <- begin[1]
-    
-    done    <- nrow(temp2)
-    
-    results2 <- as.data.frame(temp2[begin:done,])
-    results2[results2 == " "] <- ""
-    results2[results2 == ""] <- NA
-    results2$DISTRICT_NS <- ifelse(is.na(results2$FIPS), results2$COUNTY, NA)
-    results2 <- fill(results2, DISTRICT_NS)
-    
-    results2 <- results2 |> 
-      filter(!is.na(FIPS)) |> 
-      mutate_at(vars(TOTAL_FILINGS:OTHERS),
-                list(~as.integer(gsub(",", "", .))))
-    results2[is.na(results2)] <- 0
-    
-    done   <- grep("GAS", toupper(results2$DISTRICT_NS))
-    results2 <- results2[seq(1, max(done)),]
+    # (The rows after "GAS" used to be dropped after the counts were
+    #  converted here; the order makes no difference to the result.)
+    results2 <- county_rows(temp2, x, 2) |> 
+      through_gas(x, 2, period_end) |> 
+      county_counts(OTHERS, x, 2)
     
     results <- results2 |> 
       select(COUNTY, FIPS, DISTRICT_NS, CHAP_9, CHAP_12, CHAP_15) |> 
