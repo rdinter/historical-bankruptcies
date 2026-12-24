@@ -26,6 +26,13 @@ file in brackets):
 - `D1CNTY` is 5-digit text and keeps its leading zero (`05147`, not `5147`), so
   1,174 more cases in states 01 to 09 now have county coordinates.
 
+## 2026-12-24: wrong counties in three 2015 dates ([#30](https://github.com/rdinter/historical-bankruptcies/issues/30))
+
+- `county_12months.csv` has FJC case counts for 2015-03-31, 2015-06-30 and
+  2015-09-30. The published U.S. Courts tables credit 2% to 5% of filings to
+  the wrong counties on these dates. National totals rise by 0.1% or less, and
+  chapter 12 by 1 or 2 cases per date. No other date changes.
+
 ## 2026-12-24: county counts from the FJC text files ([#29](https://github.com/rdinter/historical-bankruptcies/pull/29))
 
 - `county_12months.csv` (18 rows) and `county_annual.csv` (2 rows) change by one
