@@ -3,16 +3,15 @@
 
 # ---- start --------------------------------------------------------------
 
-library(rvest)
-library(tidyverse)
-
 source("R/download.R")
+source("R/fetch-table.R")
 
-folder_create <- function(x, y = "") {
-  temp <- paste0(y, x)
-  if (!file.exists(temp)) dir.create(temp, recursive = T)
-  return(temp)
-}
+# Each table is at
+#  https://www.uscourts.gov/data-news/data-tables/<YYYY/MM/DD>/<slug>
+#  and each file is saved as
+#  0-data/uscourts/<prefix>/raw/<prefix>_YYYY_MM_DD.<ext>
+#  (see R/fetch-table.R). Before the site was reorganised the pages were at
+#  https://www.uscourts.gov/statistics/table/<table>/<group>/<YYYY/MM/DD>
 
 # ---- f2 -----------------------------------------------------------------
 
@@ -22,230 +21,38 @@ folder_create <- function(x, y = "") {
 #  March 2001 onward. Each observations is for the 12-month period prior, so
 #  while these are produced quarterly they are NOT quarterly data.
 
-# Create a directory for the data
-local_dir    <- folder_create("0-data/uscourts/f2")
-data_source  <- folder_create("/raw", local_dir)
-
-# adjusted to:
-# https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-2
-# base_url <- "https://www.uscourts.gov/statistics/table/f-2/bankruptcy-filings/"
-
-# Starts in 2001, goes up until current year
-years <- as.character(2001:format(Sys.Date(), "%Y"))
-qtr   <- c("/03/31", "/06/30", "/09/30", "/12/31")
-
-urls  <- expand.grid(years, qtr)
-urls  <- paste0(urls$Var1, urls$Var2)
-
-files <- map(urls, function(x) {
-  glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
-                    "bankruptcy-filings/f-2")
-  temp   <- fetch_page(glued)
-  
-  # The table has not been published for this date
-  if (is.null(temp)) return()
-  
-  files <- temp |> 
-    html_nodes(".button--download") |> 
-    html_attr("href")
-  file_type <- temp |> 
-    html_nodes(".download-button__meta") |> 
-    html_text()
-  file_type <- gsub( ",.*$", "", file_type) # take characters before ,
-  file_type <- paste0(".", file_type) # add a period
-  
-  file_name <- paste0(data_source, "/f2_", gsub("/", "_", x), file_type)
-  
-  map2(files, file_name, function(files, file_name){
-    if (!file.exists(file_name)) {
-      download_file(xml2::url_absolute(files, glued), file_name)
-    }
-  })
-  
-  results <- data.frame(file_name = file_name, qtr = x)
-  
-  return(results)
-})
-
-files    <- bind_rows(files)
-
-file_pdf <- files[grepl(".pdf", files$file_name), ]
-file_xls <- files[grepl(".xls", files$file_name), ]
+fetch_table("bankruptcy-filings/f-2", quarter_ends(2001), "f2",
+            "0-data/uscourts/f2")
 
 # ---- f2_judicial --------------------------------------------------------
 
-# F-2 Tables, start in 1997 for September annually until 31 March 2001 then 
+# F-2 Tables, start in 1997 for September annually until 31 March 2001 then
 #  it is quarterly. Each data file is the 12-months prior number of filings.
 #  They start off as pdfs, then they are xls. There's a subset called
 #  "Judicial Business" which appear to be the Stam and Dixon data. It's every
 #  September 30th and details previous 12-months.
 
-# Create a directory for the data
-local_dir    <- folder_create("0-data/uscourts/f2_judicial")
-data_source  <- folder_create("/raw", local_dir)
-
-# adjusted to:
-# https://www.uscourts.gov/data-news/data-tables/2024/09/30/judicial-business/f-2
-# base_url <- "https://www.uscourts.gov/statistics/table/f-2/judicial-business/"
-
 # Something kind of new?
 # https://www.uscourts.gov/data-news/data-tables/2024/12/31/statistical-tables-federal-judiciary/f-2
 
-
-# Starts in 1997 goes to 2000 .... then the next grouping.
-urls <- paste0(1997:format(Sys.Date(), "%Y"), "/09/30")
-
-# https://www.uscourts.gov/statistics/table/f-2/judicial-business/1997/09/30
-
-files <- map(urls, function(x) {
-  glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
-                    "judicial-business/f-2")
-  temp   <- fetch_page(glued)
-  
-  
-  # The table has not been published for this date
-  if (is.null(temp)) return()
-  
-  files <- temp |> 
-    html_nodes(".button--download") |> 
-    html_attr("href")
-  file_type <- temp |> 
-    html_nodes(".download-button__meta") |> 
-    html_text()
-  file_type <- gsub( ",.*$", "", file_type) # take characters before ,
-  file_type <- paste0(".", file_type) # add a period
-  
-  file_name <- paste0(data_source, "/f2_judicial_", gsub("/", "_", x),
-                      file_type)
-  
-  map2(files, file_name, function(files, file_name){
-    if (!file.exists(file_name)) {
-      download_file(xml2::url_absolute(files, glued), file_name)
-    }
-  })
-  
-  results <- data.frame(file_name = file_name, qtr = x)
-  
-  return(results)
-})
-
-files    <- bind_rows(files)
-
-file_pdf <- files[grepl(".pdf", files$file_name), ]
-file_xls <- files[grepl(".xls", files$file_name), ]
+fetch_table("judicial-business/f-2",
+            paste0(1997:format(Sys.Date(), "%Y"), "/09/30"),
+            "f2_judicial", "0-data/uscourts/f2_judicial")
 
 # ---- f2_one -------------------------------------------------------------
 
 # Monthly level data on bankruptcy filings begin on 31 March 2013. They appear
 #  to always have a pdf, then mostly xls with at least one xlsx
 
-# Create a directory for the data
-local_dir    <- folder_create("0-data/uscourts/f2_one")
-data_source  <- folder_create("/raw", local_dir)
-
-# adjusted to:
-# https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-2-one-month
-# base_url <- paste0("https://www.uscourts.gov/statistics/table/",
-#                    "f-2-one-month/bankruptcy-filings/")
-
-# Starts in 2013, goes up until current year as of right now.
-years <- as.character(2013:format(Sys.Date(), "%Y"))
-qtr   <- c("/03/31", "/06/30", "/09/30", "/12/31")
-
-urls  <- expand.grid(years, qtr)
-urls  <- paste0(urls$Var1, urls$Var2)
-
-files <- map(urls, function(x) {
-  glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
-                    "bankruptcy-filings/f-2-one-month")
-  temp   <- fetch_page(glued)
-  
-  
-  # The table has not been published for this date
-  if (is.null(temp)) return()
-  
-  files <- temp |> 
-    html_nodes(".button--download") |> 
-    html_attr("href")
-  file_type <- temp |> 
-    html_nodes(".download-button__meta") |> 
-    html_text()
-  file_type <- gsub( ",.*$", "", file_type) # take characters before ,
-  file_type <- paste0(".", file_type) # add a period
-  
-  file_name <- paste0(data_source, "/f2_one_", gsub("/", "_", x), file_type)
-  
-  map2(files, file_name, function(files, file_name){
-    if (!file.exists(file_name)) {
-      download_file(xml2::url_absolute(files, glued), file_name)
-    }
-  })
-  
-  results <- data.frame(file_name = file_name, qtr = x)
-  
-  return(results)
-})
-
-files    <- bind_rows(files)
-
-file_pdf <- files[grepl(".pdf", files$file_name), ]
-file_xls <- files[grepl(".xls", files$file_name), ]
+fetch_table("bankruptcy-filings/f-2-one-month", quarter_ends(2013), "f2_one",
+            "0-data/uscourts/f2_one")
 
 # ---- f2_three -----------------------------------------------------------
 
-# Create a directory for the data
-local_dir    <- folder_create("0-data/uscourts/f2_three")
-data_source  <- folder_create("/raw", local_dir)
+# Quarterly (three-month) filings by district, from 31 March 2001.
 
-# adjusted to:
-# https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-2-three-months
-# base_url <- paste0("https://www.uscourts.gov/statistics/table/",
-#                    "f-2-three-months/bankruptcy-filings/")
-
-# Starts in 2001, goes up until current year
-years <- as.character(2001:format(Sys.Date(), "%Y"))
-qtr   <- c("/03/31", "/06/30", "/09/30", "/12/31")
-
-urls  <- expand.grid(years, qtr)
-urls  <- paste0(urls$Var1, urls$Var2)
-
-# https://www.uscourts.gov/statistics/table/f-2-three-months/
-#  bankruptcy-filings/2016/09/30
-
-files <- map(urls, function(x) {
-  glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
-                    "bankruptcy-filings/f-2-three-months")
-  temp   <- fetch_page(glued)
-  
-  # The table has not been published for this date
-  if (is.null(temp)) return()
-  
-  files <- temp |> 
-    html_nodes(".button--download") |> 
-    html_attr("href")
-  file_type <- temp |> 
-    html_nodes(".download-button__meta") |> 
-    html_text()
-  file_type <- gsub( ",.*$", "", file_type) # take characters before ,
-  file_type <- paste0(".", file_type) # add a period
-  
-  file_name <- paste0(data_source, "/f2_three_", gsub("/", "_", x), file_type)
-  
-  map2(files, file_name, function(files, file_name){
-    if (!file.exists(file_name)) {
-      download_file(xml2::url_absolute(files, glued), file_name)
-    }
-  })
-  
-  results <- data.frame(file_name = file_name, qtr = x)
-  
-  return(results)
-})
-
-files    <- bind_rows(files)
-
-file_pdf <- files[grepl(".pdf", files$file_name), ]
-file_xls <- files[grepl(".xls", files$file_name), ]
+fetch_table("bankruptcy-filings/f-2-three-months", quarter_ends(2001),
+            "f2_three", "0-data/uscourts/f2_three")
 
 # ---- f5a ----------------------------------------------------------------
 
@@ -253,56 +60,5 @@ file_xls <- files[grepl(".xls", files$file_name), ]
 #  there's a bit of conflict around what the FIPS mean
 #  https://www.uscourts.gov/data-table-numbers/f-5a
 
-# Create a directory for the data
-local_dir    <- folder_create("0-data/uscourts/f5a")
-data_source  <- folder_create("/raw", local_dir)
-
-# adjusted to:
-# https://www.uscourts.gov/data-news/data-tables/2024/12/31/bankruptcy-filings/f-5a
-# base_url <- paste0("https://www.uscourts.gov/statistics/table/",
-#                    "f-5a/bankruptcy-filings/")
-
-# Starts in 2013, goes up until current year
-years <- as.character(2013:format(Sys.Date(), "%Y"))
-qtr   <- c("/03/31", "/06/30", "/09/30", "/12/31")
-
-urls  <- expand.grid(years, qtr)
-urls  <- paste0(urls$Var1, urls$Var2)
-
-# https://www.uscourts.gov/statistics/table/f-2-three-months/
-#  bankruptcy-filings/2016/09/30
-
-files <- map(urls, function(x) {
-  glued <- str_glue("https://www.uscourts.gov/data-news/data-tables/{x}/",
-                    "bankruptcy-filings/f-5a")
-  temp   <- fetch_page(glued)
-  
-  # The table has not been published for this date
-  if (is.null(temp)) return()
-  
-  files <- temp |> 
-    html_nodes(".button--download") |> 
-    html_attr("href")
-  file_type <- temp |> 
-    html_nodes(".download-button__meta") |> 
-    html_text()
-  file_type <- gsub( ",.*$", "", file_type) # take characters before ,
-  file_type <- paste0(".", file_type) # add a period
-  
-  file_name <- paste0(data_source, "/f5a_", gsub("/", "_", x), file_type)
-  
-  map2(files, file_name, function(files, file_name){
-    if (!file.exists(file_name)) {
-      download_file(xml2::url_absolute(files, glued), file_name)
-    }
-  })
-  
-  results <- data.frame(file_name = file_name, qtr = x)
-  
-  return(results)
-})
-
-files    <- bind_rows(files)
-
-file_pdf <- files[grepl(".pdf", files$file_name), ]
-file_xls <- files[grepl(".xls", files$file_name), ]
+fetch_table("bankruptcy-filings/f-5a", quarter_ends(2013), "f5a",
+            "0-data/uscourts/f5a")
