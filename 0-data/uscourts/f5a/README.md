@@ -14,7 +14,7 @@ Keep in mind that these values are for the 12-month period preceding the date.
 
 Notes on the PACER files:
 
-- `f5a_2009_12_31.xls` holds the 12 months ending September 30, 2009, as its title says, and is used for that date.
+- `f5a_2009_09_30.xls` was first named `f5a_2009_12_31.xls`. Its title and totals are for the 12 months ending September 30, 2009, so it was renamed in the zip file.
 - The county rows of 2008-12-31 add up to 14 filings less than the table's own total: 12 in Minnesota and 2 in North Carolina Middle.
 
 ## Tables in PACER

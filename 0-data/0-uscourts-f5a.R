@@ -33,15 +33,11 @@ f5a_files <- dir(data_source, full.names = T, pattern = ".xls", recursive = T)
 # Older tables, downloaded from PACER: years ending 1998-12-31, 2004-12-31 to
 #  2008-12-31, 2009-09-30, and every quarter from 2010-03-31 to 2012-12-31.
 #  They cannot be downloaded again from U.S. Courts, so the zip file is in git.
+#  (The 2009-09-30 file was first named 2009-12-31. Its title and totals are for
+#  September, so it was renamed in the zip.)
 pacer_dir <- file.path(tempdir(), "pacer_counties")
 unzip(paste0(local_dir, "/pacer_counties.zip"), exdir = pacer_dir,
       junkpaths = TRUE)
-# This file is named December, but its title (and its totals) are for the 12
-#  months ending September 30, 2009
-if (!file.rename(file.path(pacer_dir, "f5a_2009_12_31.xls"),
-                 file.path(pacer_dir, "f5a_2009_09_30.xls"))) {
-  stop("f5a_2009_12_31.xls is not in pacer_counties.zip")
-}
 pacer_files <- dir(pacer_dir, full.names = T, pattern = "\\.xls$")
 
 # Need to have previously ran the IDB files 0-fjc-data.R and 0-fjc-f5a.R
