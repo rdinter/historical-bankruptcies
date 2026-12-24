@@ -14,7 +14,6 @@ cran <- c(
   "gdata",      # fallback reader for some old .xls files (needs Perl)
   "gganimate",  # map animations in 2-eda
   "gifski",     # GIF renderer for gganimate
-  "haven",      # SAS files from the FJC
   "httr",       # loaded by 0-data/0-ers.R
   "httr2",      # downloads from USCourts.gov and the FJC
   "knitr",      # FAQ.Rmd and the 2-eda reports
