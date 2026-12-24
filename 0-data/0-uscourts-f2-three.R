@@ -17,6 +17,8 @@ library(stringi)
 library(stringr)
 library(tidyverse)
 
+source("R/parse-uscourts.R")
+
 # F-2 Tables, start quarterly on 31 March 2001 then continue indefinitely. The
 #  files start of as .xls files, although there are two random years which are
 #  pdfs, but it seems like they have shifted to the .xlsx format now.
@@ -33,80 +35,45 @@ f2_files <- dir(data_source, full.names = T, pattern = ".xls")
 
 xls_f2 <- map(f2_files, function(x){
   print(x)
+  period_end <- file_date(x, "f2_three")
   temp    <- tryCatch(read_excel(x, col_names = F),
                       error = function(e) xlsx::read.xlsx(x, 1))
   
   # remove columns full of NA
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
   
-  # Sometimes read_excel doesn't read all the columns, so need to adjust
-  if (ncol(temp) != 15) {
-    if (tools::file_ext(x) != "xlsx") {
-      # temp <- xlsx::read.xlsx(x, 1)
-      temp <- temp[, 1:15]
-    } else {
-      temp <- temp[, 1:15]
-    }
+  # From 2018-09-30 chapters 9, 12 and 15 are grouped as "other" on the
+  #  first sheet and broken out on the second. The layout is read from the
+  #  header; the date is only a cross-check.
+  layout <- sheet_layout(temp, x, 1)
+  if (!layout %in% c("old", "2018") ||
+      (period_end >= as.Date("2018-09-30")) != (layout == "2018")) {
+    parse_fail(x, 1, "unexpected layout \"", layout, "\" for this date; ",
+               "the \"other chapters\" layout is expected from 2018-09-30 ",
+               "on, and only then")
   }
+  col_names <- if (layout == "2018") f2_names_2018 else f2_names
   
-  names(temp) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13")
+  temp <- fit_columns(temp, col_names, x, 1)
+  check_period(temp, x, 1, period_end)
   
-  # Format to upper case, remove punctuation and white spaces
-  temp$DISTRICT_NS <- gsub("[[:punct:]]", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- gsub(" ", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- toupper(temp$DISTRICT_NS)
+  results <- district_rows(temp, col_names, x, 1, period_end)
   
-  begin   <- grep("TOTAL", temp$DISTRICT_NS)
-  # in case of another "TOTAL" instance
-  if (length(begin) > 1) begin <- begin[1]
+  results$DATE <- format(period_end, "%Y/%m/%d")
   
-  done    <- grep("GAS", temp$DISTRICT_NS)
-  # in case of another "TOTAL" instance
-  if (length(done) > 1) done <- done[1]
-  
-  results <- as.data.frame(temp[begin:done,])
-  results <- filter(results, !is.na(DISTRICT_NS))
-  
-  file_date <- basename(x) %>% 
-    str_sub(10, 19) %>% 
-    str_replace_all("_", "/")
-  results$DATE <- file_date
-  
-  # HACK for update to how the US Courts reports f2 tables with OTHER chapters
-  if (file_date > "2018/09/29") {
-    new_names <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_13", "TOTAL_OTHER", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_13", "TOTAL_BCHAP_OTHER",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13", "DATE")
-    names(results) <- new_names
-    
+  if (layout == "2018") {
+    if (length(excel_sheets(x)) < 2) {
+      parse_fail(x, NULL, "no second (chapter 9/12/15) sheet")
+    }
     temp2 <- read_excel(x, sheet = 2)
-    names(temp2) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_9",
-                      "CHAP_12", "CHAP_15", "OTHERS")
+    if (sheet_layout(temp2, x, 2) != "other") {
+      parse_fail(x, 2, "expected the chapter 9/12/15 sheet")
+    }
+    temp2 <- fit_columns(temp2, f2_names_other, x, 2)
+    results2 <- district_rows(temp2, f2_names_other, x, 2, period_end)
     
-    # Format to upper case, remove punctuation and white spaces
-    temp2$DISTRICT_NS <- gsub("[[:punct:]]", "", temp2$DISTRICT_NS)
-    temp2$DISTRICT_NS <- gsub(" ", "", temp2$DISTRICT_NS)
-    temp2$DISTRICT_NS <- toupper(temp2$DISTRICT_NS)
-    
-    begin   <- grep("TOTAL", temp2$DISTRICT_NS)
-    # in case of another "TOTAL" instance
-    if (length(begin) > 1) begin <- begin[1]
-    
-    done    <- grep("GAS", temp2$DISTRICT_NS)
-    # in case of another "TOTAL" instance
-    if (length(done) > 1) done <- done[1]
-    
-    results2 <- as.data.frame(temp2[begin:done,])
-    results2 <- filter(results2, !is.na(DISTRICT_NS))
-    
-    results <- results2 %>% 
-      select(DISTRICT_NS, CHAP_9, CHAP_12, CHAP_15) %>% 
+    results <- results2 |> 
+      select(DISTRICT_NS, CHAP_9, CHAP_12, CHAP_15) |> 
       right_join(results)
   }
   
@@ -123,6 +90,7 @@ f2_pdf <- f2_pdf[grepl("2004_12_31|2005_03_31", f2_pdf)]
 
 # Read in those dang pdf files
 pdf_f2 <- map(f2_pdf, function(x) {
+  pdf_date <- file_date(x, "f2_three")
   temp <- extract_tables(x, col_names = FALSE)
   
   temp_df <- map(temp, function(y) {
@@ -145,18 +113,20 @@ pdf_f2 <- map(f2_pdf, function(x) {
   
   temp <- bind_rows(temp_df)
   
-  names(temp) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13")
+  # The PDF tables have no header rows to check, so check the number of
+  #  columns, the row labels and the counts
+  if (ncol(temp) != length(f2_names)) {
+    parse_fail(x, NULL, "expected ", length(f2_names), " columns in the ",
+               "PDF tables but found ", ncol(temp))
+  }
+  names(temp) <- f2_names
   
-  # Format to upper case, remove punctuation and white spaces
-  temp$DISTRICT_NS <- gsub("[[:punct:]]", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- gsub(" ", "", temp$DISTRICT_NS)
+  # Remove punctuation and white spaces
+  temp$DISTRICT_NS <- clean_label(temp$DISTRICT_NS)
+  check_districts(temp$DISTRICT_NS, pdf_date, x)
+  check_counts(temp, f2_names[-1], x)
   
-  temp$DATE <- str_sub(basename(x), 10, 19)
-  temp$DATE <- str_replace_all(temp$DATE, "_", "/")
+  temp$DATE <- format(pdf_date, "%Y/%m/%d")
   
   return(temp)
 })
@@ -168,12 +138,10 @@ f2_three <- bind_rows(xls_f2, pdf_f2) |>
 
 # Next, need to remove the Circuits and Total. Then turn values to numeric.
 #  There's a problem with commas when coerced to numeric, remove commas
-circuits <- c("10TH", "11TH", "1ST", "2ND", "3RD", "4TH",
-              "5TH", "6TH", "7TH", "8TH", "9TH", "TOTAL")
+#  (circuits is defined in R/parse-uscourts.R)
 f2_three <- f2_three |> 
   filter(!(DISTRICT_NS %in% circuits)) |> 
-  mutate_at(vars(-DISTRICT_NS, -DATE),
-            list(~as.integer(gsub(",", "", .))))
+  mutate(across(-c(DISTRICT_NS, DATE), ~as.integer(gsub(",", "", .x))))
 
 f2_three[is.na(f2_three)] <- 0
 
@@ -233,7 +201,7 @@ f2_three_final <- read_csv("0-data/uscourts/district_ns.csv") |>
                              STATE == "VIRGIN ISLANDS" ~ "VI",
                              STATE == "NORTHERN MARIANA ISLANDS" ~ "NMI",
                              STATE == "GUAM" ~ "GU",
-                             TRUE ~ ST_ABRV)) %>% 
+                             TRUE ~ ST_ABRV)) |> 
   select(STATE:DATE, TOTAL_FILINGS, CHAP_7, CHAP_11, CHAP_12, everything()) |> 
   arrange(DATE, CIRCUIT, STATE, DISTRICT_NS)
 
