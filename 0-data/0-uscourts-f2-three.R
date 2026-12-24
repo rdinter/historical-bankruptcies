@@ -17,6 +17,8 @@ library(stringi)
 library(stringr)
 library(tidyverse)
 
+source("R/parse-uscourts.R")
+
 # F-2 Tables, start quarterly on 31 March 2001 then continue indefinitely. The
 #  files start of as .xls files, although there are two random years which are
 #  pdfs, but it seems like they have shifted to the .xlsx format now.
@@ -40,73 +42,24 @@ xls_f2 <- map(f2_files, function(x){
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
   
   # Sometimes read_excel doesn't read all the columns, so need to adjust
-  if (ncol(temp) != 15) {
-    if (tools::file_ext(x) != "xlsx") {
-      # temp <- xlsx::read.xlsx(x, 1)
-      temp <- temp[, 1:15]
-    } else {
-      temp <- temp[, 1:15]
-    }
-  }
+  temp <- keep_cols(temp, 15)
   
-  names(temp) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13")
+  results <- district_rows(temp, f2_names, upper = TRUE)
   
-  # Format to upper case, remove punctuation and white spaces
-  temp$DISTRICT_NS <- gsub("[[:punct:]]", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- gsub(" ", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- toupper(temp$DISTRICT_NS)
-  
-  begin   <- grep("TOTAL", temp$DISTRICT_NS)
-  # in case of another "TOTAL" instance
-  if (length(begin) > 1) begin <- begin[1]
-  
-  done    <- grep("GAS", temp$DISTRICT_NS)
-  # in case of another "TOTAL" instance
-  if (length(done) > 1) done <- done[1]
-  
-  results <- as.data.frame(temp[begin:done,])
-  results <- filter(results, !is.na(DISTRICT_NS))
-  
-  file_date <- basename(x) %>% 
-    str_sub(10, 19) %>% 
+  file_date <- basename(x) |> 
+    str_sub(10, 19) |> 
     str_replace_all("_", "/")
   results$DATE <- file_date
   
   # HACK for update to how the US Courts reports f2 tables with OTHER chapters
   if (file_date > "2018/09/29") {
-    new_names <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_13", "TOTAL_OTHER", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_13", "TOTAL_BCHAP_OTHER",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13", "DATE")
-    names(results) <- new_names
+    names(results) <- c(f2_names_2018, "DATE")
     
-    temp2 <- read_excel(x, sheet = 2)
-    names(temp2) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_9",
-                      "CHAP_12", "CHAP_15", "OTHERS")
+    results2 <- district_rows(read_excel(x, sheet = 2), f2_names_other,
+                              upper = TRUE)
     
-    # Format to upper case, remove punctuation and white spaces
-    temp2$DISTRICT_NS <- gsub("[[:punct:]]", "", temp2$DISTRICT_NS)
-    temp2$DISTRICT_NS <- gsub(" ", "", temp2$DISTRICT_NS)
-    temp2$DISTRICT_NS <- toupper(temp2$DISTRICT_NS)
-    
-    begin   <- grep("TOTAL", temp2$DISTRICT_NS)
-    # in case of another "TOTAL" instance
-    if (length(begin) > 1) begin <- begin[1]
-    
-    done    <- grep("GAS", temp2$DISTRICT_NS)
-    # in case of another "TOTAL" instance
-    if (length(done) > 1) done <- done[1]
-    
-    results2 <- as.data.frame(temp2[begin:done,])
-    results2 <- filter(results2, !is.na(DISTRICT_NS))
-    
-    results <- results2 %>% 
-      select(DISTRICT_NS, CHAP_9, CHAP_12, CHAP_15) %>% 
+    results <- results2 |> 
+      select(DISTRICT_NS, CHAP_9, CHAP_12, CHAP_15) |> 
       right_join(results)
   }
   
@@ -145,15 +98,10 @@ pdf_f2 <- map(f2_pdf, function(x) {
   
   temp <- bind_rows(temp_df)
   
-  names(temp) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13")
+  names(temp) <- f2_names
   
-  # Format to upper case, remove punctuation and white spaces
-  temp$DISTRICT_NS <- gsub("[[:punct:]]", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- gsub(" ", "", temp$DISTRICT_NS)
+  # Remove punctuation and white spaces
+  temp$DISTRICT_NS <- clean_label(temp$DISTRICT_NS)
   
   temp$DATE <- str_sub(basename(x), 10, 19)
   temp$DATE <- str_replace_all(temp$DATE, "_", "/")
@@ -172,8 +120,7 @@ circuits <- c("10TH", "11TH", "1ST", "2ND", "3RD", "4TH",
               "5TH", "6TH", "7TH", "8TH", "9TH", "TOTAL")
 f2_three <- f2_three |> 
   filter(!(DISTRICT_NS %in% circuits)) |> 
-  mutate_at(vars(-DISTRICT_NS, -DATE),
-            list(~as.integer(gsub(",", "", .))))
+  mutate(across(-c(DISTRICT_NS, DATE), ~as.integer(gsub(",", "", .x))))
 
 f2_three[is.na(f2_three)] <- 0
 
@@ -233,7 +180,7 @@ f2_three_final <- read_csv("0-data/uscourts/district_ns.csv") |>
                              STATE == "VIRGIN ISLANDS" ~ "VI",
                              STATE == "NORTHERN MARIANA ISLANDS" ~ "NMI",
                              STATE == "GUAM" ~ "GU",
-                             TRUE ~ ST_ABRV)) %>% 
+                             TRUE ~ ST_ABRV)) |> 
   select(STATE:DATE, TOTAL_FILINGS, CHAP_7, CHAP_11, CHAP_12, everything()) |> 
   arrange(DATE, CIRCUIT, STATE, DISTRICT_NS)
 

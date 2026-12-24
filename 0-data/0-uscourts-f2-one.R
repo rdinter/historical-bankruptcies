@@ -6,6 +6,8 @@ library(stringr)
 library(tidyverse)
 library(zoo)
 
+source("R/parse-uscourts.R")
+
 # F-2 Tables, start quarterly on 31 March 2001 then continue indefinitely. The
 #  files start of as .xls files, although there are two random years which are
 #  pdfs, but it seems like they have shifted to the .xlsx format now.
@@ -35,53 +37,14 @@ xls_f2 <- map(f2_files, function(x){
       
       temp1 <- temp1[, colSums(is.na(temp1)) < nrow(temp1)]
       
-      
       if (grepl("12", y)) {
-        names(temp1) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_9",
-                          "CHAP_12", "CHAP_15", "OTHERS")
-        
-      } else if (!grepl("12", y)) {
-        # Sometimes read_excel doesn't read all the columns, so need to adjust
-        if (ncol(temp1) != 15) {
-          if (tools::file_ext(x) != "xlsx") {
-            # temp1 <- gdata::read.xls(x)
-            temp1 <- temp1[, 1:15]
-          } else {
-            temp1 <- temp1[, 1:15]
-          }
-        }
-        
-        if (f2_date > "2018/09/29") {
-          names(temp1) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7",
-                            "CHAP_11", "CHAP_13", "TOTAL_OTHER",
-                            "TOTAL_BUSINESS_FILINGS", "BCHAP_7", "BCHAP_11",
-                            "BCHAP_13", "TOTAL_BCHAP_OTHER",
-                            "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7",
-                            "NBCHAP_11", "NBCHAP_13")
-        } else if (f2_date < "2018/09/29") {
-          names(temp1) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7",
-                            "CHAP_11", "CHAP_12", "CHAP_13",
-                            "TOTAL_BUSINESS_FILINGS", "BCHAP_7", "BCHAP_11",
-                            "BCHAP_12", "BCHAP_13",
-                            "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7",
-                            "NBCHAP_11", "NBCHAP_13")
-        }
+        col_names <- f2_names_other
+      } else {
+        temp1 <- keep_cols(temp1, 15)
+        col_names <- if (f2_date > "2018/09/29") f2_names_2018 else f2_names
       }
       
-      # Format to upper case, remove punctuation and white spaces
-      temp1$DISTRICT_NS <- gsub("[[:punct:]]", "", temp1$DISTRICT_NS)
-      temp1$DISTRICT_NS <- toupper(gsub(" ", "", temp1$DISTRICT_NS))
-      
-      begin   <- grep("TOTAL", temp1$DISTRICT_NS)
-      # in case of another "TOTAL" instance
-      if (length(begin) > 1) begin <- begin[1]
-      
-      done    <- grep("GAS", temp1$DISTRICT_NS)
-      # in case of another "TOTAL" instance
-      if (length(done) > 1) done <- done[1]
-      
-      results <- as.data.frame(temp1[begin:done,])
-      results <- filter(results, !is.na(DISTRICT_NS))
+      results <- district_rows(temp1, col_names, upper = TRUE)
       
       results$DATE <- str_sub(basename(x), 8, 17)
       results$DATE <- str_replace_all(results$DATE, "_", "/")
@@ -100,37 +63,9 @@ xls_f2 <- map(f2_files, function(x){
       temp1 <- read_excel(x, col_names = F, sheet = y)
       
       temp1 <- temp1[, colSums(is.na(temp1)) < nrow(temp1)]
+      temp1 <- keep_cols(temp1, 15)
       
-      # Sometimes read_excel doesn't read all the columns, so need to adjust
-      if (ncol(temp1) != 15) {
-        if (tools::file_ext(x) != "xlsx") {
-          # temp1 <- gdata::read.xls(x)
-          temp1 <- temp1[, 1:15]
-        } else {
-          temp1 <- temp1[, 1:15]
-        }
-      }
-      names(temp1) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                        "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                        "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                        "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                        "NBCHAP_13")
-      
-      
-      # Format to upper case, remove punctuation and white spaces
-      temp1$DISTRICT_NS <- gsub("[[:punct:]]", "", temp1$DISTRICT_NS)
-      temp1$DISTRICT_NS <- gsub(" ", "", temp1$DISTRICT_NS)
-      
-      begin   <- grep("TOTAL", temp1$DISTRICT_NS)
-      # in case of another "TOTAL" instance
-      if (length(begin) > 1) begin <- begin[1]
-      
-      done    <- grep("GAS", temp1$DISTRICT_NS)
-      # in case of another "TOTAL" instance
-      if (length(done) > 1) done <- done[1]
-      
-      results <- as.data.frame(temp1[begin:done,])
-      results <- filter(results, !is.na(DISTRICT_NS))
+      results <- district_rows(temp1, f2_names)
       
       results$DATE <- str_sub(basename(x), 8, 17)
       results$DATE <- str_replace_all(results$DATE, "_", "/")
@@ -148,9 +83,10 @@ xls_f2 <- map(f2_files, function(x){
   results <- bind_rows(temp)
   
   # Hack for 2018-09-30 and beyond
-  results <- results %>% 
-    group_by(DISTRICT_NS, DATE, month) %>% 
-    summarise_all(list(~first(na.omit(.))))
+  results <- results |> 
+    group_by(DISTRICT_NS, DATE, month) |> 
+    summarise(across(everything(), ~first(na.omit(.x))),
+              .groups = "drop_last")
   
   return(results)
 })
@@ -170,37 +106,9 @@ pacer_f2 <- map(f2_files, function(x){
   # temp <- gdata::read.xls(x)
   
   temp <- temp[, colSums(is.na(temp)) < nrow(temp)]
+  temp <- keep_cols(temp, 15)
   
-  # Sometimes read_excel doesn't read all the columns, so need to adjust
-  if (ncol(temp) != 15) {
-    if (tools::file_ext(x) != "xlsx") {
-      # temp <- gdata::read.xls(x)
-      temp <- temp[, 1:15]
-    } else {
-      temp <- temp[, 1:15]
-    }
-  }
-  names(temp) <- c("DISTRICT_NS", "TOTAL_FILINGS", "CHAP_7", "CHAP_11",
-                   "CHAP_12", "CHAP_13", "TOTAL_BUSINESS_FILINGS",
-                   "BCHAP_7", "BCHAP_11", "BCHAP_12", "BCHAP_13",
-                   "TOTAL_NON_BUSINESS_FILINGS", "NBCHAP_7", "NBCHAP_11",
-                   "NBCHAP_13")
-  
-  
-  # Format to upper case, remove punctuation and white spaces
-  temp$DISTRICT_NS <- gsub("[[:punct:]]", "", temp$DISTRICT_NS)
-  temp$DISTRICT_NS <- gsub(" ", "", temp$DISTRICT_NS)
-  
-  begin   <- grep("TOTAL", temp$DISTRICT_NS)
-  # in case of another "TOTAL" instance
-  if (length(begin) > 1) begin <- begin[1]
-  
-  done    <- grep("GAS", temp$DISTRICT_NS)
-  # in case of another "TOTAL" instance
-  if (length(done) > 1) done <- done[1]
-  
-  results <- as.data.frame(temp[begin:done,])
-  results <- filter(results, !is.na(DISTRICT_NS))
+  results <- district_rows(temp, f2_names)
   
   results$DATE <- str_sub(basename(x), 4, 13)
   results$DATE <- as.Date(str_replace_all(results$DATE, "-", "/"), "%Y/%m/%d")
@@ -218,12 +126,13 @@ f2_one <- bind_rows(pacer_f2, xls_f2)
 #  There's a problem with commas when coerced to numeric, remove commas
 circuits <- c("10TH", "11TH", "1ST", "2ND", "3RD", "4TH",
               "5TH", "6TH", "7TH", "8TH", "9TH", "TOTAL")
-f2_one <- f2_one %>% 
-  filter(!(DISTRICT_NS %in% circuits)) %>% 
-  mutate_at(vars(-DISTRICT_NS, -DATE, -month),
-            list(~str_replace(., "-", "0"))) %>% 
-  mutate_at(vars(-DISTRICT_NS, -DATE, -month),
-            parse_number)
+f2_one <- f2_one |> 
+  filter(!(DISTRICT_NS %in% circuits)) |> 
+  # (the data are still grouped by DISTRICT_NS and DATE, which across()
+  #  leaves out by itself)
+  mutate(across(!any_of(c("DISTRICT_NS", "DATE", "month")),
+                ~str_replace(.x, "-", "0")),
+         across(!any_of(c("DISTRICT_NS", "DATE", "month")), parse_number))
 
 # 2018-09-30 combines Arkansas Eastern and Western into one, not sure why
 arkansas_hack <- data.frame(STATE = "ARKANSAS", DISTRICT = "ARKANSAS",
