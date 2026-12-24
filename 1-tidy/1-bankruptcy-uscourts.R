@@ -10,6 +10,8 @@ library(lubridate)
 library(tidyverse)
 library(zoo)
 
+source("R/read-parsed.R")
+
 local_dir   <- "1-tidy/bankruptcy"
 if (!file.exists(local_dir)) dir.create(local_dir, recursive = T)
 
@@ -24,7 +26,7 @@ fiscal_year <- function(date) year(date %m+% months(3))
 
 # ---- national -----------------------------------------------------------
 
-raw_quarterly <- read_rds("0-data/uscourts/f2_three/f2_three.rds")
+raw_quarterly <- read_parsed("0-data/uscourts/f2_three/f2_three.csv")
 
 # Only build quarters up to the latest one actually in the raw data, never up
 #  to today's date
@@ -113,7 +115,7 @@ banks |>
 
 # ---- monthly ------------------------------------------------------------
 
-monthly <- read_rds("0-data/uscourts/f2_one/f2_one.rds")
+monthly <- read_parsed("0-data/uscourts/f2_one/f2_one.csv")
 
 monthly |>
   filter(!is.na(TOTAL_FILINGS)) |>
@@ -133,7 +135,7 @@ monthly |>
 
 # ---- county -------------------------------------------------------------
 
-county <- read_rds("0-data/uscourts/f5a/f5a.rds") |>
+county <- read_parsed("0-data/uscourts/f5a/f5a.csv") |>
   filter(grepl("12/31/", QTR_ENDED)) |>
   select(-NBCHAP_12) |>
   group_by(DATE, FIPS) |>
@@ -151,7 +153,7 @@ j5 <- county |>
 
 write_csv(j5, paste0(local_dir, "/county_annual.csv"))
 
-county_qtr <- read_rds("0-data/uscourts/f5a/f5a.rds") |>
+county_qtr <- read_parsed("0-data/uscourts/f5a/f5a.csv") |>
   # filter(grepl("12/31/", QTR_ENDED)) |>
   select(-NBCHAP_12) |>
   group_by(DATE, FIPS) |>
