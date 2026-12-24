@@ -40,3 +40,6 @@ junk
 !/2-eda/figures/bankruptcy_20*.png
 !/2-eda/figures/ch-12-rates-1.png
 !/2-eda/figures/dot-animation.gif
+
+# Made by update-uscourts.R
+/update-summary.md
