@@ -16,14 +16,15 @@ Remove it after the branch is merged: `git worktree remove ../historical-bankrup
 
 ## Ignored data does not follow branches or worktrees
 
-Raw downloads (`0-data/**/raw/`, about 7 GB including FJC zips) and most
-`.rds` files (`*.rds` is ignored under `0-data/uscourts/`, but
-`f2_one/f2_one.rds` is tracked) are not in git. A new worktree will not have
-them, and running a parser in one folder overwrites the ignored `.rds` there
-regardless of branch.
+Raw downloads (`0-data/**/raw/`, about 7 GB including FJC zips) and the
+parsers' `.rds` copies (`*.rds` is ignored under `0-data/uscourts/`) are not
+in git. A new worktree will not have them, and running a parser in one folder
+overwrites the ignored `.rds` there regardless of branch.
 
-- The tidy step needs `0-data/uscourts/f2_three/f2_three.rds` and
-  `0-data/uscourts/f5a/f5a.rds`. Copy them into the worktree.
+- The U.S. Courts tidy step and `1-tidy/1-validate.R` read the committed
+  parsed CSVs (`f2_one.csv`, `f2_three.csv`, `f5a.csv`) through
+  `read_parsed()` in `R/read-parsed.R`, so they run in a fresh worktree
+  without any `.rds`. Read parsed data the same way in new code.
 - For raw inputs, symlink the main folder's `raw/` directory instead of
   copying it. Parsers only read it; only the download scripts write to it.
 - Before regenerating an ignored `.rds` in the main folder, back it up. Never
