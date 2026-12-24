@@ -5,7 +5,7 @@
 #  - uses https with certificate checks on (never turn them off; if a
 #    certificate error appears, update the system's CA certificates instead);
 #  - has a timeout, and retries up to 4 times, with increasing waits, when the
-#    connection fails or the server is busy (HTTP 429 or 503);
+#    connection fails or the server is busy (HTTP 429, 502, 503 or 504);
 #  - is throttled to about one request every two seconds per site, so the
 #    servers are not hammered.
 #
@@ -18,7 +18,11 @@ polite_request <- function(url, timeout = 60) {
   httr2::request(url) |>
     httr2::req_user_agent(user_agent) |>
     httr2::req_timeout(timeout) |>
-    httr2::req_retry(max_tries = 4, retry_on_failure = TRUE) |>
+    httr2::req_retry(
+      max_tries = 4, retry_on_failure = TRUE,
+      is_transient = function(resp) {
+        httr2::resp_status(resp) %in% c(429, 502, 503, 504)
+      }) |>
     httr2::req_throttle(capacity = 30, fill_time_s = 60)
 }
 
@@ -80,4 +84,23 @@ download_file <- function(url, path, timeout = 10 * 60) {
 
   file.rename(part, path)
   invisible(path)
+}
+
+# The size in bytes of the file at `url`, without downloading it. NA when the
+#  server does not say.
+remote_size <- function(url) {
+  resp <- polite_request(url) |>
+    httr2::req_method("HEAD") |>
+    perform()
+  size <- httr2::resp_header(resp, "content-length")
+  if (is.null(size)) NA_real_ else as.numeric(size)
+}
+
+# Is a download needed: is there no local file, or has the file on the server
+#  been replaced by one of another size? For files that are republished under
+#  the same name.
+needs_download <- function(url, path) {
+  if (!file.exists(path)) return(TRUE)
+  size <- remote_size(url)
+  !is.na(size) && size != file.size(path)
 }
