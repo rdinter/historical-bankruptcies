@@ -81,7 +81,18 @@ j6 <- hi %>%
 gg_base <- us_map(regions = "counties") %>%
   mutate(fips = as.numeric(fips)) %>%
   left_join(dists, by = "fips") %>%
-  filter(!is.na(DISTRICT)) %>%
+  # Codes newer than district_counties.csv: Connecticut's planning regions,
+  #  Oglala Lakota County, SD and three Alaska census areas. Each of these
+  #  states is one district.
+  mutate(DISTRICT = coalesce(DISTRICT,
+                             case_when(abbr == "AK" ~ "ALASKA",
+                                       abbr == "CT" ~ "CONNECTICUT",
+                                       abbr == "SD" ~ "SOUTH DAKOTA")))
+if (anyNA(gg_base$DISTRICT)) {
+  stop("no district for: ",
+       paste(gg_base$fips[is.na(gg_base$DISTRICT)], collapse = ", "))
+}
+gg_base <- gg_base %>%
   group_by(DISTRICT) %>%
   summarise(.groups = "drop")
 
