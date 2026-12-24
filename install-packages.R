@@ -18,7 +18,7 @@ cran <- c(
   "httr2",      # downloads from USCourts.gov and the FJC
   "knitr",      # FAQ.Rmd and the 2-eda reports
   "lubridate",  # dates
-  "maps",       # state outlines for ggplot2::map_data()
+  "maps",       # state outlines in 3-presentations
   "readxl",     # Excel files
   "remotes",    # installs the GitHub packages below
   "rmarkdown",  # renders FAQ.Rmd and the 2-eda reports

@@ -37,8 +37,8 @@ junk
 /2-eda/2-eda-time_files/
 /2-eda/2-eda-maps.md
 /2-eda/2-eda-maps_files/
+/2-eda/2-eda-maps-fjc.md
+/2-eda/2-eda-maps-fjc_files/
 /2-eda/figures/*
-# Not made by a page that still runs, so kept in git
-!/2-eda/figures/bankruptcy_20*.png
+# Not made by any page, so kept in git (used in the FAQ)
 !/2-eda/figures/ch-12-rates-1.png
-!/2-eda/figures/dot-animation.gif
