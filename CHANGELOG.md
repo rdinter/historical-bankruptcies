@@ -4,6 +4,12 @@ Data corrections and changes to the published files in
 [1-tidy/bankruptcy/](1-tidy/bankruptcy/), newest first. Column meanings are in
 the [data dictionary](1-tidy/DATA_DICTIONARY.md).
 
+## 2026-12-24: county counts from the FJC text files ([#29](https://github.com/rdinter/historical-bankruptcies/pull/29))
+
+- `county_12months.csv` (18 rows) and `county_annual.csv` (2 rows) change by one
+  filing in a few counties, only on the four dates that use FJC counts:
+  2008-09-30, 2009-03-31, 2009-06-30 and 2009-12-31.
+
 ## 2026-12-24: chapter codes in the FJC case files ([#23](https://github.com/rdinter/historical-bankruptcies/pull/23))
 
 `ch12_bankruptcy.csv` and `ch12_bankruptcy_f2008.csv` (numbers for the second
