@@ -15,11 +15,15 @@ Please see the [data issues](https://www.robertdinterman.com/historical-bankrupt
 <!--- County level data are available annually from 1990 onward and quarterly from September 2008 onward. County level data is generally problematic for bankruptcies because the listed county is for the residence of the bankruptcy filer and this may not correspond to where a business operates. For farmers, we do not find this to be a major issue as a filer of chapter 12 must be active in farming and most farmers will reside at or near their farming operation. --->
 
 
+## Download and Cite
+
+Each release has all the data files, on [Zenodo](https://doi.org/10.5281/zenodo.25619357) and on [GitHub](https://github.com/rdinter/historical-bankruptcies/releases). The county data for 1990 to 1997 and 1999 to 2003 are only in this repository. To cite the data, use the DOI [10.5281/zenodo.25619357](https://doi.org/10.5281/zenodo.25619357), which always leads to the latest version, or the DOI of the version you used.
+
 ## Repository Organization
 
 For most users, the raw data are of the most importance and they are referenced above. However, this project is open-source and meant to be allow users to replicate the results to cross-check the validity of the data. If any errors are found, please submit a pull request.
 
-- Raw data can be found in the [0-data](0-data)
+- Raw data can be found in the [0-data](0-data); the original court files are in the [raw-2026-q3 release](https://github.com/rdinter/historical-bankruptcies/releases/tag/raw-2026-q3)
 - Tidy data can be found in [1-tidy](1-tidy)
 - Some generic figures can be found in [2-eda](2-eda)
     - [National Time Series](https://www.robertdinterman.com/historical-bankruptcies/2-eda/2-eda-time) of chapter 12 filings. From 1986 onward as well as 2005 onward to reflect the BAPCPA influence. 
