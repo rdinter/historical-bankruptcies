@@ -331,7 +331,7 @@ The FJC snapshots start with fiscal year 2008. Each one has every case filed or
 closed during the fiscal year, or still open at its end.
 
 - **Filed from 2007-10-01 on:** all cases, open or closed. For each fiscal year
-  from 2008 to 2026, the number filed as chapter 12 is within 6% of the U.S.
+  from 2008 to 2026, the number filed as chapter 12 is within 7% of the U.S.
   Courts count.
 - **Filed before 2007-10-01:** only cases that were still open on that date, or
   were reopened later. Cases closed before then are missing, more of them the
