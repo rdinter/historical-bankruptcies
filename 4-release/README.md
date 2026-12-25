@@ -23,7 +23,16 @@ Never put a token in a file, an issue or a pull request. Leave this repository s
 
 The **sandbox** choice is optional. It publishes on [sandbox.zenodo.org](https://sandbox.zenodo.org), Zenodo's test site, and makes no GitHub Release. It needs a separate account there and its own token, saved as `ZENODO_SANDBOX_TOKEN`. The sandbox's ORCID button uses ORCID's test site, so a normal ORCID account does not work.
 
+## Backup of the raw files
+
+The raw U.S. Courts downloads are not in git. `Rscript 4-release/4-raw.R` zips them, with the scanned and older source files that are, into `4-release/raw` and checks every file. Run it in a folder that has all the downloads (or give that folder as the argument), then attach the zips and `MANIFEST.csv` to a GitHub Release with the tag that the script prints, such as `raw-2026-q3`. They do not go to Zenodo.
+
+To put the files back, unzip them in the repository root.
+
+The backup leaves out the FJC files (8 GB, still on [fjc.gov](https://www.fjc.gov/research/idb)) and the 1990 to 2003 county files in `0-data/uscourts/archived/f5a`, which have not been cleared for republishing.
+
 ## Files
 
 - `4-build.R` puts the files together in `files/` (not in git).
 - `4-zenodo.R` publishes them on Zenodo. The title, author, license and description are at the top.
+- `4-raw.R` makes the raw backup in `raw/` (not in git).

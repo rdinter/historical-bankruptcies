@@ -45,5 +45,6 @@ junk
 
 # Made by 4-release/4-build.R and 4-zenodo.R
 /4-release/files/
+/4-release/raw/
 /4-release/version.txt
 /4-release/doi.txt
