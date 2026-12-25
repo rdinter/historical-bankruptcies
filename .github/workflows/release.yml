@@ -8,13 +8,13 @@ name: Release data
 on:
   workflow_dispatch:
     inputs:
-      site:
-        description: "Where to publish (try sandbox first)"
+      action:
+        description: "draft: upload to Zenodo, publish nothing. publish: permanent. sandbox: publish on Zenodo's test site"
         type: choice
-        options: [sandbox, zenodo]
-        default: sandbox
+        options: [draft, publish, sandbox]
+        default: draft
       first:
-        description: "First release on this site"
+        description: "No earlier version is published on this site"
         type: boolean
         default: false
       revision:
@@ -92,7 +92,7 @@ jobs:
           packages: any::httr2
 
       - name: Stop if this version is already a GitHub Release
-        if: inputs.site == 'zenodo'
+        if: inputs.action != 'sandbox'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,17 +102,19 @@ jobs:
             exit 1
           fi
 
-      - name: Publish on Zenodo
+      - name: Upload to Zenodo, and publish unless it is a draft
         env:
-          ZENODO_TOKEN: ${{ inputs.site == 'zenodo' && secrets.ZENODO_TOKEN || secrets.ZENODO_SANDBOX_TOKEN }}
-          SITE: ${{ inputs.site == 'zenodo' && 'https://zenodo.org' || 'https://sandbox.zenodo.org' }}
+          ZENODO_TOKEN: ${{ inputs.action == 'sandbox' && secrets.ZENODO_SANDBOX_TOKEN || secrets.ZENODO_TOKEN }}
+          SITE: ${{ inputs.action == 'sandbox' && 'https://sandbox.zenodo.org' || 'https://zenodo.org' }}
+          DRAFT: ${{ inputs.action != 'publish' && inputs.action != 'sandbox' && 'draft' || '' }}
           FIRST: ${{ inputs.first && 'first' || '' }}
         run: |
-          Rscript 4-release/4-zenodo.R "$SITE" $FIRST
-          echo "Published on $SITE: https://doi.org/$(cat 4-release/doi.txt)" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          Rscript 4-release/4-zenodo.R "$SITE" $DRAFT $FIRST 2>&1 | tee log.txt
+          tail -n 1 log.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Make the GitHub Release
-        if: inputs.site == 'zenodo'
+        if: inputs.action == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
