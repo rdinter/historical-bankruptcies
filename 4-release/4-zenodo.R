@@ -77,24 +77,33 @@ again <- function(req) {
 
 depositions <- paste0(site, "/api/deposit/depositions")
 
-find_records <- function(status) {
-  found <- zenodo(depositions) |>
-    req_url_query(q = paste0("title:\"", title, "\""), status = status,
-                  size = 100) |>
-    again() |>
-    req_perform() |>
-    resp_body_json()
-  Filter(function(d) identical(d$title, title), found)
+# Zenodo's own status filter also returns drafts as "published", so look at
+#  each record instead
+records <- zenodo(depositions) |>
+  req_url_query(q = paste0("title:\"", title, "\""), all_versions = "true",
+                size = 100) |>
+  again() |>
+  req_perform() |>
+  resp_body_json()
+records <- Filter(function(d) identical(d$title, title), records)
+for (d in records) {
+  message("Found ", if (isTRUE(d$submitted)) "published record " else "draft ",
+          d$id, " (", d$metadata$version, ")")
 }
+is_published <- vapply(records, function(d) isTRUE(d$submitted), logical(1))
 
 finish <- function(doi) {
+  if (!length(doi) || !nzchar(doi)) {
+    stop(version, " is on ", site, ", but its DOI is not known yet. ",
+         "Run this again later")
+  }
   writeLines(doi, "4-release/doi.txt")
   message(version, " is on ", site, " as ", doi)
 }
 
 # ---- draft --------------------------------------------------------------
 
-published <- find_records("published")
+published <- records[is_published]
 if (length(unique(vapply(published, function(d) as.character(d$conceptrecid),
                          ""))) > 1) {
   stop("more than one record has this title on ", site)
@@ -124,7 +133,7 @@ if (length(published)) {
 } else {
   if (!first) stop("no earlier version on ", site, ". For the first release, ",
                    "say so; otherwise check the title in 4-zenodo.R")
-  drafts <- find_records("draft")
+  drafts <- records[!is_published]
   draft <- if (length(drafts)) {
     drafts[[1]]
   } else {
