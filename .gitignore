@@ -48,3 +48,11 @@ junk
 /4-release/raw/
 /4-release/version.txt
 /4-release/doi.txt
+
+# Raw files kept in the raw-2026-q3 release instead of git
+/0-data/uscourts/archived/f2/*/*.pdf
+/0-data/uscourts/archived/f2_three/*.pdf
+/0-data/uscourts/archived/various/*.pdf
+/0-data/uscourts/f2/raw/
+/0-data/uscourts/f2_judicial/other/*.pdf
+/0-data/ers/raw/farmincome_wealthstatisticsdata_november2019.zip
