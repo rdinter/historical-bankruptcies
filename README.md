@@ -26,6 +26,11 @@ For most users, the raw data are of the most importance and they are referenced 
     - [National Maps](https://www.robertdinterman.com/historical-bankruptcies/2-eda/2-eda-maps) of chapter 12 filings by either court districts or state.
     - [National Maps with Location](https://www.robertdinterman.com/historical-bankruptcies/2-eda/2-eda-maps-fjc) of chapter 12 filings from October 2007 onward
 
+## License
+
+- **Data** in [1-tidy/bankruptcy](1-tidy/bankruptcy): [CC BY 4.0](LICENSE-DATA.md). You may use and change them for any purpose if you give credit. The 1990 to 2003 county data are not covered, see the link.
+- **Code**: [GPL-3](LICENSE).
+
 ## Website
 
 The [website](https://www.robertdinterman.com/historical-bankruptcies/) is built by GitHub Actions ([site.yml](.github/workflows/site.yml)) when data or pages change on `main`. The rendered pages and their figures are not in this repository. To make them yourself, run `Rscript render-site.R`.
