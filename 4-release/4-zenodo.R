@@ -1,14 +1,18 @@
 # Publish 4-release/files on Zenodo
 #
 # .github/workflows/release.yml runs this after 4-build.R. To run it by hand:
-#   ZENODO_TOKEN=... Rscript 4-release/4-zenodo.R https://sandbox.zenodo.org
+#   ZENODO_TOKEN=... Rscript 4-release/4-zenodo.R https://zenodo.org draft
 #
-# The first argument is the site. Published records cannot be deleted, so try
-#  https://sandbox.zenodo.org first. Add "first" as the second argument for the
-#  first release on a site; without it the script stops when it finds no
-#  earlier version, instead of starting a second, unconnected record.
+# The first argument is the site: https://zenodo.org, or its test site
+#  https://sandbox.zenodo.org. After it, in any order:
+#   draft  upload everything but do not publish. A draft can be deleted; a
+#          published record cannot. Running again without "draft" fills the
+#          same draft again and publishes it.
+#   first  needed for the first release on a site. Without it the script stops
+#          when it finds no earlier version, instead of starting a second,
+#          unconnected record.
 #
-# Writes the DOI to 4-release/doi.txt.
+# Writes the DOI to 4-release/doi.txt after publishing.
 #
 # API: https://developers.zenodo.org
 
@@ -17,6 +21,9 @@ library(httr2)
 args  <- commandArgs(trailingOnly = TRUE)
 site  <- args[1]
 first <- "first" %in% args[-1]
+draft_only <- "draft" %in% args[-1]
+unknown <- setdiff(args[-1], c("draft", "first"))
+if (length(unknown)) stop("unknown argument: ", toString(unknown))
 token <- Sys.getenv("ZENODO_TOKEN")
 if (!nzchar(token)) stop("ZENODO_TOKEN is not set")
 
@@ -95,6 +102,7 @@ if (length(unique(vapply(published, function(d) as.character(d$conceptrecid),
 
 done <- Filter(function(d) identical(d$metadata$version, version), published)
 if (length(done)) {
+  if (draft_only) stop(version, " is already published on ", site)
   # An earlier run got this far, then failed in a later step
   finish(done[[1]]$doi)
   quit(save = "no")
@@ -161,6 +169,12 @@ draft <- zenodo(draft_url) |> again() |> req_perform() |> resp_body_json()
 on_zenodo <- vapply(draft$files, function(x) x$filename, "")
 if (!setequal(on_zenodo, basename(files))) {
   stop("the draft has other files than this release; nothing was published")
+}
+
+if (draft_only) {
+  message("Draft of ", version, ", not published: ", site, "/uploads/",
+          draft$id)
+  quit(save = "no")
 }
 
 # ---- publish ------------------------------------------------------------
