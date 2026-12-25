@@ -265,6 +265,14 @@ Sources (all via `0-data/uscourts/f5a/f5a.csv`, built by
 | 2008-09-30, 2009-03-31, 2009-06-30, 2009-12-31 | Rolling 12-month sums of FJC IDB case counts by debtor county (`0-data/fjc/IDB/f5a_quarterly.csv`), because there is no F-5A table for these dates. |
 | 2013-03-31 onward | U.S. Courts F-5A tables from the website, one per quarter. |
 
+The FJC case counts include closed cases. FJC publishes one snapshot per fiscal
+year, with every case filed or closed during that year and every case still open
+at its end, so a case that opened and closed within the year is in it. Each case
+is counted once, in the fiscal year it was filed. This works only for filings
+from 2007-10-01 on, when the snapshots start (see
+[Which cases are included](#which-cases-are-included)), so FJC counts cannot fill
+the missing dates before 2008-09-30.
+
 How the sources compare with the national F-2 totals (four quarters added up),
 summed over all counties:
 
@@ -316,6 +324,36 @@ Each case appears once, from its latest snapshot. `ch12_bankruptcy.csv` has
 (fiscal 2008 onward), 8,237 cases from 2007-10-01 to 2026-09-29. The FJC data
 run through fiscal year 2026 (ending 2026-09-30); they are updated separately
 from the U.S. Courts files.
+
+#### Which cases are included
+
+The FJC snapshots start with fiscal year 2008. Each one has every case filed or
+closed during the fiscal year, or still open at its end.
+
+- **Filed from 2007-10-01 on:** all cases, open or closed. For each fiscal year
+  from 2008 to 2026, the number filed as chapter 12 is within 7% of the U.S.
+  Courts count.
+- **Filed before 2007-10-01:** only cases that were still open on that date, or
+  were reopened later. Cases closed before then are missing, more of them the
+  further back you go:
+
+| Fiscal year filed | Chapter 12 filings in this file | U.S. Courts count | Share |
+|---|---|---|---|
+| 1998 | 8 | 873 | 1% |
+| 2000 | 30 | 543 | 6% |
+| 2003 | 212 | 694 | 31% |
+| 2005 | 219 | 362 | 60% |
+| 2007 | 344 | 361 | 95% |
+
+(Cases with `org_chap` 12, by the fiscal year of `start`, against
+`CHAP_12_FISCAL` in `national_annual.csv`.)
+
+So do not use `ch12_bankruptcy.csv` to count filings before fiscal 2008, or to
+study how those older cases ended or how long they took: the ones in the file
+are mostly those that took longest. Use `ch12_bankruptcy_f2008.csv` for that,
+and the national and district files for older counts.
+
+#### Columns
 
 Most columns are FJC IDB variables and keep their FJC name and codes. Code
 meanings below are from the FJC codebook, *Bankruptcy Petition NewSTATS
