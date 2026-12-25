@@ -25,7 +25,7 @@ The **sandbox** choice is optional. It publishes on [sandbox.zenodo.org](https:/
 
 ## Backup of the raw files
 
-The raw U.S. Courts downloads are not in git. `Rscript 4-release/4-raw.R` zips them, with the scanned and older source files that are, into `4-release/raw` and checks every file. Run it in a folder that has all the downloads (or give that folder as the argument), then attach the zips and `MANIFEST.csv` to a GitHub Release with the tag that the script prints, such as `raw-2026-q3`. They do not go to Zenodo.
+The raw U.S. Courts files, including the older scanned tables, are not in git. `Rscript 4-release/4-raw.R` zips them into `4-release/raw` and checks every file. Run it in a folder that has all the downloads (or give that folder as the argument), then attach the zips and `MANIFEST.csv` to a GitHub Release with the tag that the script prints, such as `raw-2026-q3`. They do not go to Zenodo.
 
 To put the files back, unzip them in the repository root.
 
