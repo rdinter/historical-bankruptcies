@@ -1,0 +1,129 @@
+# Publishes the data as a GitHub Release and on Zenodo. See 4-release/README.md.
+#
+# Runs only by hand. On a pull request that changes the release scripts it only
+#  puts the files together and publishes nothing.
+
+name: Release data
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "draft: upload to Zenodo, publish nothing. publish: permanent. sandbox: publish on Zenodo's test site"
+        type: choice
+        options: [draft, publish, sandbox]
+        default: draft
+      first:
+        description: "No earlier version is published on this site"
+        type: boolean
+        default: false
+      revision:
+        description: "Revision, only for corrected data (r2, r3, ...)"
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - "4-release/**"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::tidyverse
+            any::zoo
+
+      - name: Validate the data
+        run: |
+          Rscript 1-tidy/1-validate.R
+          Rscript 1-tidy/1-validate-fjc.R
+
+      - name: Put the files together
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: Rscript 4-release/4-build.R "$REVISION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            4-release/files
+            4-release/version.txt
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: 4-release
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::httr2
+
+      - name: Stop if this version is already a GitHub Release
+        if: inputs.action != 'sandbox'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat 4-release/version.txt)
+          if gh release view "$version" > /dev/null 2>&1; then
+            echo "::error::$version is already released. Use a revision for corrected data."
+            exit 1
+          fi
+
+      - name: Upload to Zenodo, and publish unless it is a draft
+        env:
+          ZENODO_TOKEN: ${{ inputs.action == 'sandbox' && secrets.ZENODO_SANDBOX_TOKEN || secrets.ZENODO_TOKEN }}
+          SITE: ${{ inputs.action == 'sandbox' && 'https://sandbox.zenodo.org' || 'https://zenodo.org' }}
+          DRAFT: ${{ inputs.action != 'publish' && inputs.action != 'sandbox' && 'draft' || '' }}
+          FIRST: ${{ inputs.first && 'first' || '' }}
+        run: |
+          set -o pipefail
+          Rscript 4-release/4-zenodo.R "$SITE" $DRAFT $FIRST 2>&1 | tee log.txt
+          tail -n 1 log.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Make the GitHub Release
+        if: inputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat 4-release/version.txt)
+          doi=$(cat 4-release/doi.txt)
+          {
+            echo "DOI: [$doi](https://doi.org/$doi)"
+            echo
+            echo "License: CC BY 4.0. See README.md for what this release leaves out, DATA_DICTIONARY.md for every file and column, and CHANGELOG.md for corrections."
+          } > notes.md
+          gh release create "$version" 4-release/files/* \
+            --target "$GITHUB_SHA" --title "$version" --notes-file notes.md
