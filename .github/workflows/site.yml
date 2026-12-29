@@ -1,4 +1,10 @@
-# Render the R Markdown pages, build with Quarto and publish through Pages.
+# Builds the website: renders the R Markdown pages, then runs Quarto.
+#
+# Runs when data or pages change on main, or by hand (Actions > Site > Run
+#  workflow). On a pull request it only builds, to show that the site still
+#  works; nothing is published.
+#
+# Needs Settings > Pages > Source set to "GitHub Actions".
 
 name: Site
 
@@ -51,15 +57,16 @@ jobs:
             any::sf
             any::tidyverse
             any::usmap
+            any::xml2
             any::zoo
 
       - name: Render the R Markdown pages
         run: Rscript render-site.R
 
-      - name: Build the site with Quarto
+      - name: Build the site with Quarto and check its links
         run: bash website/build.sh
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: website/_site
 
@@ -70,6 +77,7 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    # Do not stop a deployment halfway; the newest one waiting goes next
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -78,4 +86,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

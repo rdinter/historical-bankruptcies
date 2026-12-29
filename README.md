@@ -37,7 +37,7 @@ For most users, the raw data are of the most importance and they are referenced 
 
 ## Website
 
-The [website](https://www.robertdinterman.com/historical-bankruptcies/) is built by GitHub Actions ([site.yml](.github/workflows/site.yml)) when data or pages change on `main`. The rendered pages and their figures are not in this repository. To make them yourself, run `Rscript render-site.R`.
+The [website](https://www.robertdinterman.com/historical-bankruptcies/) is built by GitHub Actions ([site.yml](.github/workflows/site.yml)) when data or pages change on `main`. The rendered pages and their figures are not in this repository. To make them yourself, run `Rscript render-site.R`. To build the whole website, install [Quarto](https://quarto.org/) and then run `bash website/build.sh`; the result is in `website/_site`.
 
 ## Updates
 
