@@ -1,0 +1,33 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Farmer Bankruptcy Data"
+  description: "U.S. bankruptcy data with a focus on farmer bankruptcies and Chapter 12."
+  site-url: https://www.robertdinterman.com/historical-bankruptcies/
+  open-graph: true
+  search: true
+  navbar:
+    left:
+      - {href: index.md, text: Home}
+      - {href: FAQ.md, text: FAQ}
+      - text: Figures
+        menu:
+          - {href: 2-eda/2-eda-time.md, text: National time series}
+          - {href: 2-eda/2-eda-maps.md, text: National maps}
+          - {href: 2-eda/2-eda-maps-fjc.md, text: Maps with location}
+    tools:
+      - {icon: github, href: "https://github.com/rdinter/historical-bankruptcies", text: Repository}
+  page-footer:
+    center: "Maintained by [Robert Dinterman](https://github.com/rdinter)."
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: [cosmo, dark.scss]
+    respect-user-color-scheme: true
+    css: style.css
+    toc: true
+    from: markdown+gfm_auto_identifiers

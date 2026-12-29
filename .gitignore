@@ -56,3 +56,7 @@ junk
 /0-data/uscourts/f2/raw/
 /0-data/uscourts/f2_judicial/other/*.pdf
 /0-data/ers/raw/farmincome_wealthstatisticsdata_november2019.zip
+
+# Quarto website output
+/website/_build/
+/website/_site/
