@@ -1,7 +1,7 @@
 # Render the R Markdown pages of the website
 #
-# .github/workflows/site.yml runs this, then Jekyll turns the Markdown into the
-#  site. The .md files and figures it writes are not in git (see .gitignore).
+# .github/workflows/site.yml runs this, then website/build.sh turns the
+#  Markdown into the site. The .md files and figures it writes are not in git (see .gitignore).
 #  To look at them locally, run from the repository root:
 #   Rscript render-site.R
 
