@@ -1,7 +1,7 @@
 ---
 title: "Farm Bankruptcies Chapter 12: Primer"
 author: Robert Dinterman
-date: 2026-12-20
+date: 2026-12-31
 output:
   md_document:
     variant: markdown_github
@@ -34,6 +34,20 @@ ch12_limits <- tribble(
 latest_date <- max(ch12_limits$date)
 latest_limit <- ch12_limits$debt_farmer[ch12_limits$date == latest_date]
 # Updates: Title 11 Chapter 1 Sec. 104 https://uscode.house.gov/us/usc/t11/s104/
+
+# National chapter 12 filings, for the section on recent trends
+national <- qtr_data %>% 
+  group_by(DATE, YEAR) %>% 
+  summarise(CHAP_12 = sum(impute, na.rm = TRUE), .groups = "drop") %>% 
+  arrange(DATE)
+# Only years with all four quarters
+annual <- national %>% 
+  group_by(YEAR) %>% 
+  filter(n() == 4) %>% 
+  summarise(CHAP_12 = sum(CHAP_12))
+in_year <- function(year) annual$CHAP_12[annual$YEAR == year]
+last_12_months     <- sum(tail(national$CHAP_12, 4))
+previous_12_months <- sum(head(tail(national$CHAP_12, 8), 4))
 ```
 
 ```{r global_options, include=FALSE}
@@ -61,7 +75,11 @@ ch12_limits %>%
 
 ## What are bankruptcy trends in recent years?
 
-As of recent, [bankruptcies have stabilized](https://aede.osu.edu/news/farm-bankruptcies-are-stabilizing). Since the passage of the Bankruptcy Abuse Prevention and Consumer Protection Act (BAPCPA) of 2005, there was a run-up of chapter 12 filings around 2009 to 2012 but the levels before and after that time have been similar. The 2005 date is important because prior to 2005 chapter 12 was only a temporary aspect of the bankruptcy code and had much lower debt limits.
+Chapter 12 filings have gone up and down twice since the Bankruptcy Abuse Prevention and Consumer Protection Act (BAPCPA) of 2005. They rose to `r in_year(2010)` in 2010, after the financial crisis, and fell back to `r in_year(2014)` by 2014. They rose again to `r in_year(2019)` in 2019, then dropped to `r in_year(2023)` in 2023, the fewest in any year since BAPCPA. After that they increased to `r in_year(2024)` in 2024 and `r in_year(2025)` in 2025.
+
+In the most recent 12 months of data, ending in `r format(max(national$DATE), "%B %Y")`, there were `r last_12_months` filings, compared with `r previous_12_months` in the 12 months before.
+
+The 2005 date is important because prior to 2005 chapter 12 was only a temporary aspect of the bankruptcy code and had much lower debt limits.
 
 ```{r}
 qtr_data %>% 
@@ -74,21 +92,18 @@ qtr_data %>%
   # geom_point(data = . %>% filter(qtr == 2)) +
   geom_point(aes(color = Quarter, shape = Quarter)) +
   theme_minimal() +
-  scale_x_date(date_labels = "%Y",
-               limits = as.Date(c("2005-01-01", "2020-01-01"))) +
+  scale_x_date(date_labels = "%Y") +
   # scale_y_continuous(limits = c(0, 225)) +
   scale_color_viridis_d() +
-  theme(legend.position = c(0.15, 0.8)) + 
+  theme(legend.position = "top") +
   labs(x = "", y = "", shape = "Quarter", linetype = "Quarter",
        title = "National Chapter 12 Filings")
 ```
 
 ```{r}
-qtr_data %>% 
-  filter(YEAR > 2005, YEAR < parse_number(format(Sys.Date(), "%Y"))) %>% 
-  group_by(YEAR) %>% 
-  summarise("Annual Chapter 12" = sum(impute, na.rm = T)) %>% 
-  rename(Year = YEAR) %>% 
+annual %>% 
+  filter(YEAR > 2005) %>% 
+  rename(Year = YEAR, "Annual Chapter 12" = CHAP_12) %>% 
   kable()
 ```
 
